@@ -16514,10 +16514,15 @@ namespace cimg_library {
         }
 
         // Declare / assign variable, vector value or image value.
-        for (s = ss1; s<se1; ++s) {
+        for (s = ss1, s0 = ss1; s<se1; ++s) {
           if (!(s = (char*)std::memchr(s,'=',se1 - s))) break;
+          while (s0<s && (*s0!='?' || level[s0 - expr._data]!=clevel)) ++s0;
+          if (s0<s) break;
           ps = s - 1; ns = s + 1;
           const char pc = *ps;
+          if (level[s - expr._data]==clevel && *ns!='=' &&
+              (pc=='+' || pc=='-' || pc=='*' || pc=='/' || pc=='%' || pc=='&' || pc=='|' || pc=='^' ||
+               ((pc=='<' || pc=='>') && s>=ss2 && *(s - 2)==pc))) break;
           if (level[s - expr._data]==clevel &&
               *ns!='=' && pc!='=' && pc!='>' && pc!='<' && pc!='!' &&
               pc!='+' && pc!='-' && pc!='*' && pc!='/' && pc!='%' &&
@@ -17040,8 +17045,6 @@ namespace cimg_library {
 
             // Assign lvalue (the variable name was not valid for a direct assignment).
             arg1 = ~0U;
-            is_sth = (bool)std::strchr(variable_name,'?'); // Contains_ternary_operator?
-            if (is_sth) break; // Do nothing and make ternary operator priority over assignment
 
             if (l_variable_name>2 && (std::strchr(variable_name,'(') || std::strchr(variable_name,'['))) {
               ref.assign(7);
@@ -17280,7 +17283,12 @@ namespace cimg_library {
           }
         if (is_sth) goto cimg_skip_iterative_operator_parsing;
 
-        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) // Here, ns = ps - 1
+        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) { // Here, ns = ps - 1
+          if (*ps=='?' && level[ps - expr._data]==clevel) break;
+          if (*s=='=' && s[1]!='=' && level[s - expr._data]==clevel &&
+              (*ps=='+' || *ps=='-' || *ps=='%' || *ps=='&' || *ps=='|' ||
+               ((*ps=='*' || *ps=='/' || *ps=='^') && *ns!=*ps) ||
+               ((*ps=='>' || *ps=='<') && *ns==*ps))) break;
           if (*s=='=' && (*ps=='*' || *ps=='/' || *ps=='^') && *ns==*ps &&
               level[s - expr._data]==clevel) { // Self-operators for complex numbers only (**=,//=,^^=)
             _cimg_mp_op(*ps=='*'?"Operator '**='":*ps=='/'?"Operator '//='":"Operator '^^='");
@@ -17331,8 +17339,10 @@ namespace cimg_library {
             } else return_comp = false;
             _cimg_mp_return(arg1);
           }
+        }
 
-        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) // Here, ns = ps - 1
+        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) { // Here, ns = ps - 1
+          if (*ps=='?' && level[ps - expr._data]==clevel) break;
           if (*s=='=' && (*ps=='+' || *ps=='-' || *ps=='*' || *ps=='/' || (*ps=='%' && s[1]!='=') ||
                           *ps=='&' || *ps=='^' || *ps=='|' ||
                           (*ps=='>' && *ns=='>') || (*ps=='<' && *ns=='<')) &&
@@ -17501,6 +17511,7 @@ namespace cimg_library {
                                         is_const_scalar(arg1)?"const ":"",
                                         variable_name._data,s0);
           }
+        }
 
         for (s = ss1; s<se1; ++s)
           if (*s=='?' && level[s - expr._data]==clevel) { // Ternary operator 'cond?expr1:expr2'

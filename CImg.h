@@ -28853,21 +28853,22 @@ namespace cimg_library {
         }
         const CImg<T> &img = ind==~0U?mp.imgin:mp.imglist[ind];
         double *ptrd = &_mp_arg(1) + 1;
-        longT offset = (longT)_mp_arg(3);
+        const double _offset = _mp_arg(3);
         const bool boundary_conditions = (bool)_mp_arg(4);
-        if (boundary_conditions && (!img || offset<0 || (ulongT)offset>=img.size()))
+        if (boundary_conditions && (!img || !(_offset>-1. && _offset<(double)img.size())))
           ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = -1;
+        else if (!img || !(_offset>(double)cimg::type<longT>::min() - 1 &&
+                           _offset<(double)cimg::type<longT>::max() + 1))
+          ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = cimg::type<double>::nan();
         else {
-          if (!img) ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = cimg::type<double>::nan();
-          else {
-            *(ptrd++) = (double)(offset%img.width());
-            offset/=img.width();
-            *(ptrd++) = (double)(offset%img.height());
-            offset/=img.height();
-            *(ptrd++) = (double)(offset%img.depth());
-            offset/=img.depth();
-            *ptrd = (double)(offset%img.spectrum());
-          }
+          longT offset = (longT)_offset;
+          *(ptrd++) = (double)(offset%img.width());
+          offset/=img.width();
+          *(ptrd++) = (double)(offset%img.height());
+          offset/=img.height();
+          *(ptrd++) = (double)(offset%img.depth());
+          offset/=img.depth();
+          *ptrd = (double)(offset%img.spectrum());
         }
         return cimg::type<double>::nan();
       }

@@ -30394,12 +30394,12 @@ namespace cimg_library {
         const unsigned int
           ptr = (unsigned int)mp.opcode[2] + 1,
           siz = (unsigned int)mp.opcode[3];
-        const int index = (int)_mp_arg(4);
-        if (index<0 || index>=(int)siz)
+        const double _index = _mp_arg(4);
+        if (!(_index>-1. && _index<(double)siz))
           throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Operator 'vector[ind]': "
-                                      "Invalid vector read at index [%d] (vector size = %u).",
-                                      mp.imgout.pixel_type(),index,siz);
-        return mp.mem[ptr + index];
+                                      "Invalid vector read at index [%g] (vector size = %u).",
+                                      mp.imgout.pixel_type(),_index,siz);
+        return mp.mem[ptr + (int)_index];
       }
 
       static double mp_vector_print(_cimg_math_parser& mp) {
@@ -30511,12 +30511,12 @@ namespace cimg_library {
         const unsigned int
           ptr = (unsigned int)mp.opcode[2] + 1,
           siz = (unsigned int)mp.opcode[3];
-        const int index = (int)_mp_arg(4);
-        if (index<0 || index>=(int)siz)
+        const double _index = _mp_arg(4);
+        if (!(_index>-1. && _index<(double)siz))
           throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Operator 'vector[ind]=': "
-                                      "Invalid vector write at index [%d] (vector size = %u).",
-                                      mp.imgout.pixel_type(),index,siz);
-        else mp.mem[ptr + index] = _mp_arg(1);
+                                      "Invalid vector write at index [%g] (vector size = %u).",
+                                      mp.imgout.pixel_type(),_index,siz);
+        else mp.mem[ptr + (int)_index] = _mp_arg(1);
         return _mp_arg(1);
       }
 

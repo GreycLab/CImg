@@ -19397,6 +19397,14 @@ namespace cimg_library {
               ref.assign(14);
               s1 = next_arg(ss5,se1,clevel1);
               arg1 = p1 = compile(ss5,s1,depth1,ref,block_flags);
+              if (is_const_scalar(p1) || is_const_vector_slot(p1) ||
+                  (ref[0]==1 && is_const_vector_slot(ref[1]))) {
+                _cimg_mp_strerr;
+                throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                            "CImg<%s>::%s: %s: First argument cannot be a constant, "
+                                            "in expression '%s'.",
+                                            pixel_type(),_cimg_mp_calling_function,s_op,s0);
+              }
               s2 = next_arg(++s1,se1,clevel1);
               arg2 = compile(s1,s2,depth1,ref._data + 7,block_flags);
               arg3 = arg4 = arg5 = ~0U; arg6 = 1;

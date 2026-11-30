@@ -16964,6 +16964,12 @@ namespace cimg_library {
                           (fn==mp_cumulate || fn==mp_equalize || fn==mp_mirror || fn==mp_noise || fn==mp_normalize ||
                            fn==mp_permute || fn==mp_reverse || fn==mp_shift || fn==mp_sort) &&
                           pop[1]==arg3 && pop[2]==arg1 && is_comp_vector(arg3)) {
+                        const unsigned int arg3_end = arg3 + size(arg3);
+                        for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                          for (unsigned int k = 1; k<code[i].size(); ++k)
+                            if (code[i][k]>=arg3 && code[i][k]<=arg3_end) { is_sth = false; break; }
+                      } else is_sth = false;
+                      if (is_sth) {
                         // Spot cases 'X = func(X)' -> call in-place version of 'func()'.
                         pop[0] = (ulongT)(fn==mp_cumulate?mp_cumulate_ip:
                                           fn==mp_equalize?mp_equalize_ip:
@@ -16980,7 +16986,7 @@ namespace cimg_library {
                           std::memset(&memtype[mempos],0,sizeof(intT)*(size(arg3) + 1));
                         }
                       } else {
-                        is_sth = is_sth && is_comp_vector(arg3) && pop[1]==arg3 &&
+                        is_sth = code.size()>0 && is_comp_vector(arg3) && pop[1]==arg3 &&
                           fn!=mp_set_Ioff_v && fn!=mp_set_Joff_v && fn!=mp_set_Ixyz_v && fn!=mp_set_Jxyz_v;
                         if (is_sth) {
                           const unsigned int arg1_end = arg1 + size(arg1);
@@ -17174,6 +17180,12 @@ namespace cimg_library {
                         (fn==mp_cumulate || fn==mp_equalize || fn==mp_mirror || fn==mp_noise || fn==mp_normalize ||
                          fn==mp_permute || fn==mp_reverse || fn==mp_shift || fn==mp_sort) &&
                         pop[1]==arg2 && pop[2]==arg1 && is_comp_vector(arg2)) {
+                      const unsigned int arg2_end = arg2 + size(arg2);
+                      for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                        for (unsigned int k = 1; k<code[i].size(); ++k)
+                          if (code[i][k]>=arg2 && code[i][k]<=arg2_end) { is_sth = false; break; }
+                    } else is_sth = false;
+                    if (is_sth) {
                       // Spot cases 'X = func(X)' -> call in-place version of 'func()'.
                       pop[0] = (ulongT)(fn==mp_cumulate?mp_cumulate_ip:
                                         fn==mp_equalize?mp_equalize_ip:
@@ -17190,7 +17202,7 @@ namespace cimg_library {
                         std::memset(&memtype[mempos],0,sizeof(int)*(size(arg2) + 1));
                       }
                     } else {
-                      is_sth = is_sth && is_comp_vector(arg2) && pop[1]==arg2 &&
+                      is_sth = code.size()>0 && is_comp_vector(arg2) && pop[1]==arg2 &&
                         fn!=mp_set_Ioff_v && fn!=mp_set_Joff_v &&
                         fn!=mp_set_Ixyz_v && fn!=mp_set_Jxyz_v;
                       if (is_sth) {

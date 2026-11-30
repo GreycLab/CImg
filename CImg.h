@@ -16236,6 +16236,9 @@ namespace cimg_library {
         }
         char c1, c2;
 
+        return_comp = false;
+        if (p_ref) { *p_ref = 0; p_ref[1] = p_ref[2] = p_ref[3] = p_ref[4] = p_ref[5] = p_ref[6] = ~0U; }
+
         // Simplify expression when possible.
         do {
           c2 = 0;
@@ -16277,8 +16280,6 @@ namespace cimg_library {
         double val = 0, val1, val2, val3;
         mp_func op;
 
-        return_comp = false;
-
         // Bits of 'block_flags' tell about in which code block we currently are:
         // 0: critical(), 1: begin(), 2: begin_t(), 3: end(), 4: end_t(), 5: is_new_variable_assignment
         const bool
@@ -16302,7 +16303,6 @@ namespace cimg_library {
         // When p_ref[0]==3, p_ref = [ 3, image_ind (or ~0U), is_relative, x, y, z, c ].
         // When p_ref[0]==4, p_ref = [ 4, image_ind (or ~0U), is_relative, offset ].
         // When p_ref[0]==5, p_ref = [ 5, image_ind (or ~0U), is_relative, x, y, z ].
-        if (p_ref) { *p_ref = 0; p_ref[1] = p_ref[2] = p_ref[3] = p_ref[4] = p_ref[5] = p_ref[6] = ~0U; }
 
         const char saved_char = *se; *se = 0;
         const unsigned int clevel = level[ss - expr._data], clevel1 = clevel + 1;
@@ -18929,13 +18929,17 @@ namespace cimg_library {
               opcode[2] = opcode._height - 4;
               if (is_const_scalar(arg1)) {
                 const longT i = _mp_nth_index(mem[arg1],*ss3!='0',p3 - 2);
-                if (i>=0) _cimg_mp_return(opcode[5 + i]);
+                if (i>=0) {
+                  pos = (unsigned int)opcode[5 + i];
+                  return_comp = is_comp_scalar(pos) || is_comp_vector(pos);
+                  _cimg_mp_return(pos);
+                }
                 if (p2) { // Out-of-bounds : zeros (vector) ou 0 (scalar)
                   pos = vector(p2);
-                  std::memset(&mem[pos] + 1,0,p2*sizeof(double));
+                  add_opcode(mp_vector_init,pos,p2,1,0,0);
                   return_comp = true;
                   _cimg_mp_return(pos);
-                } else _cimg_mp_return(0);
+                } else { return_comp = false; _cimg_mp_return(0); }
               }
               pos = opcode[1] = p2?vector(p2):scalar();
               opcode.move_to(code);

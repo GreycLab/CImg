@@ -29113,11 +29113,12 @@ namespace cimg_library {
       static double mp_s2v(_cimg_math_parser& mp) {
         const double *ptrs = &_mp_arg(2);
         const ulongT siz = (ulongT)mp.opcode[3];
-        longT ind = (longT)_mp_arg(4);
+        const double _ind = _mp_arg(4);
         const bool is_strict = (bool)_mp_arg(5);
         double val = cimg::type<double>::nan();
-        if (ind<0 || ind>=(longT)siz) return val;
-        if (!siz) return *ptrs>='0' && *ptrs<='9'?*ptrs - '0':val;
+        if (!siz) return _ind>-1. && _ind<1. && *ptrs>='0' && *ptrs<='9'?*ptrs - '0':val;
+        if (!(_ind>-1. && _ind<(double)siz)) return val;
+        const longT ind = (longT)_ind;
 
         CImg<charT> ss(siz + 1 - ind);
         ptrs+=1 + ind;
@@ -29129,14 +29130,14 @@ namespace cimg_library {
         const bool is_negative = *s=='-';
         if (is_negative || *s=='+') ++s;
         int err = 0;
-        char sep;
+        char sep, *endptr = 0;
         if (*s=='0' && (s[1]=='x' || s[1]=='X') &&
             ((s[2]>='0' && s[2]<='9') || (s[2]>='a' && s[2]<='f') || (s[2]>='A' && s[2]<='F'))) { // Hexadecimal number
-          val = (double)cimg::strtoll(s + 2,0,16);
-          err = 1;
+          val = (double)cimg::strtoll(s + 2,&endptr,16);
+          err = 1 + (endptr && *endptr!=0);
         } else if (*s=='0' && (s[1]=='b' || s[1]=='B') && (s[2]=='0' || s[2]=='1')) { // Binary number
-          val = (double)cimg::strtoll(s + 2,0,2);
-          err = 1;
+          val = (double)cimg::strtoll(s + 2,&endptr,2);
+          err = 1 + (endptr && *endptr!=0);
         } else if (*s>32) { // Decimal number
           err = cimg_sscanf(s,"%lf%c",&val,&sep);
 #if cimg_OS==2

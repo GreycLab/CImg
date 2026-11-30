@@ -17435,9 +17435,11 @@ namespace cimg_library {
               if (*ref && p_ref) std::memcpy(p_ref,ref,siz_ref);
               _cimg_mp_return(arg1);
             }
-            if (op==mp_self_pow && (arg2==0 || arg2==2) && !*ref && is_scalar(arg1) && is_reserved(arg1)) {
+            if (op==mp_self_pow && (arg2==0 || arg2==2) && !*ref &&
+                is_scalar(arg1) && is_reserved(arg1) && !is_const_vector_slot(arg1)) {
               if (arg2) add_opcode(mp_sqr,arg1,arg1);
               else add_opcode(mp_copy,arg1,1);
+              return_comp = false;
               _cimg_mp_return(arg1);
             }
 

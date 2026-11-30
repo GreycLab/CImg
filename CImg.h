@@ -16727,6 +16727,7 @@ namespace cimg_library {
                 }
 
                 arg2 = compile(++s0,ve1,depth1,0,block_flags); // Index
+                _cimg_mp_check_type(arg2,0,1,0);
                 p3 = code.size();
                 arg3 = compile(s + 1,se,depth1,0,block_flags); // Value to assign
                 _cimg_mp_check_type(arg3,2,1,0);
@@ -18557,10 +18558,12 @@ namespace cimg_library {
             if (s1<se1) { // Two or three arguments -> sub-vector extraction
               p1 = size(arg1);
               arg2 = compile(++s0,s1,depth1,0,block_flags); // Starting index
+              _cimg_mp_check_type(arg2,1,1,0);
               s0 = next_arg(++s1,se1,clevel1);
               arg3 = compile(s1,s0,depth1,0,block_flags); // Length
               arg4 = s0<se1?compile(++s0,se1,depth1,0,block_flags):1; // Step
               _cimg_mp_check_const_scalar(arg3,2,3);
+              _cimg_mp_check_type(arg4,3,1,0);
               arg3 = (unsigned int)mem[arg3];
               pos = vector(arg3);
               add_opcode(mp_vector_crop,pos,arg1,p1,arg2,arg3,arg4);
@@ -18570,6 +18573,7 @@ namespace cimg_library {
 
             // One argument -> vector value reference.
             arg2 = compile(++s0,se1,depth1,0,block_flags);
+            _cimg_mp_check_type(arg2,1,1,0);
             if (is_const_scalar(arg2)) { // Constant index
               nb = (int)mem[arg2];
               if (nb>=0 && nb<(int)size(arg1)) _cimg_mp_return(arg1 + 1 + nb);

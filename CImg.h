@@ -23778,7 +23778,8 @@ namespace cimg_library {
               if (op==mp_avg || op==mp_gcd || op==mp_lcm || op==mp_max || op==mp_maxabs ||
                   op==mp_med || op==mp_min || op==mp_minabs || op==mp_prod || op==mp_sum)
                 _cimg_mp_same(arg2);
-              if (op==mp_argmax || op==mp_argmaxabs || op==mp_argmin || op==mp_argminabs)
+              if (op==mp_argmax || op==mp_argmaxabs || op==mp_argmin || op==mp_argminabs ||
+                  op==mp_std || op==mp_var)
                 _cimg_mp_return(0);
             }
             if (is_scalar && opcode[2]==7) { // Special optimizable case 'fn(a,b)'
@@ -24154,7 +24155,8 @@ namespace cimg_library {
           if (!imglist) _cimg_mp_return(0);
           p1 = (unsigned int)(is_const_scalar(arg1)?cimg::mod((int)mem[arg1],imglist.width()):~0U);
           if (p1!=~0U)
-            _cimg_mp_const_scalar((double)imglist[p1]._width*imglist[p1]._height*imglist[p1]._depth*imglist[p1]._spectrum);
+            _cimg_mp_const_scalar((double)imglist[p1]._width*imglist[p1]._height*
+                                  imglist[p1]._depth*imglist[p1]._spectrum);
           _cimg_mp_scalar1(image_whds,arg1);
         }
 
@@ -26496,7 +26498,7 @@ namespace cimg_library {
             CImg<charT>::string(it,false,true).move_to(_str);
           }
         }
-        CImg(1,1,1,1,0).move_to(_str);
+        CImg<charT>(1,1,1,1,0).move_to(_str);
         const CImg<charT> str = _str>'x';
         std::fprintf(cimg::output(),"\n%s",str._data);
         return cimg::type<double>::nan();
@@ -29114,7 +29116,7 @@ namespace cimg_library {
             CImg<charT>::string(it,false,true).move_to(_str);
           }
         }
-        CImg(1,1,1,1,0).move_to(_str);
+        CImg<charT>(1,1,1,1,0).move_to(_str);
         CImg<charT> str = _str>'x';
         cimg_mp_func_run(str._data);
         return cimg::type<double>::nan();

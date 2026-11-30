@@ -20685,8 +20685,7 @@ namespace cimg_library {
                                                 pixel_type(),_cimg_mp_calling_function,s_op,
                                                 p2,arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
                   }
-                  CImg<ulongT>::vector((ulongT)mp_vector_fill_ext,arg1,arg2,arg3,arg4,arg5,arg6,size(arg6)).
-                    move_to(code,p1);
+                  add_opcode(mp_vector_fill_ext,arg1,arg2,arg3,arg4,arg5,arg6,size(arg6));
                   _cimg_mp_return_nan();
                 } else { // Version with 3 arguments: 'fill(target,index_name,expr)'
                   variable_name.assign(s0,(unsigned int)(s1 + 1 - s0)).back() = 0;

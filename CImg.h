@@ -28107,7 +28107,7 @@ namespace cimg_library {
       static double mp_isint(_cimg_math_parser& mp) {
         const double val = _mp_arg(2), imin = mp.opcode[3]==~0U?0:_mp_arg(3), imax = mp.opcode[4]==~0U?0:_mp_arg(4);
         double intpart;
-        const bool is_int = std::modf(val,&intpart)==0;
+        const bool is_int = cimg::type<double>::is_finite(val) && std::modf(val,&intpart)==0;
         if (mp.opcode[3]==~0U) return is_int;
         if (mp.opcode[4]==~0U) return is_int && val>=imin;
         return is_int && val>=imin && val<=imax;
@@ -28123,7 +28123,7 @@ namespace cimg_library {
         double intpart;
         for (unsigned int k = 0; k<siz; ++k) {
           double val = ptrs[k];
-          const bool is_int = std::modf(val,&intpart)==0;
+          const bool is_int = cimg::type<double>::is_finite(val) && std::modf(val,&intpart)==0;
           if (mp.opcode[4]==~0U) val = (double)is_int;
           else if (mp.opcode[5]==~0U) val = (double)(is_int && val>=imin);
           else val = (double)(is_int && val>=imin && val<=imax);

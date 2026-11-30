@@ -23365,25 +23365,25 @@ namespace cimg_library {
               arg4 = (unsigned int)mem[opcode[2]]; opcode[2] = arg4;
               arg5 = (unsigned int)mem[opcode[3]]; opcode[3] = arg5;
               arg6 = (unsigned int)mem[opcode[4]]; opcode[4] = arg6;
-              if (arg3*arg4*arg5*arg6!=std::max(1U,p1)) {
+              if ((double)arg3*arg4*arg5*arg6!=std::max(1U,p1)) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                            "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                            "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            std::max(p1,1U),arg3,arg4,arg5,arg6,arg3*arg4*arg5*arg6);
+                                            std::max(p1,1U),arg3,arg4,arg5,arg6,(double)arg3*arg4*arg5*arg6);
               }
               arg3 = (unsigned int)mem[opcode[6]]; opcode[6] = arg3;
               arg4 = (unsigned int)mem[opcode[7]]; opcode[7] = arg4;
               arg5 = (unsigned int)mem[opcode[8]]; opcode[8] = arg5;
               arg6 = (unsigned int)mem[opcode[9]]; opcode[9] = arg6;
-              if (arg3*arg4*arg5*arg6!=std::max(1U,p2)) {
+              if ((double)arg3*arg4*arg5*arg6!=std::max(1U,p2)) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Warp vector size (%u values) and its specified "
-                                            "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                            "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            std::max(p2,1U),arg3,arg4,arg5,arg6,arg3*arg4*arg5*arg6);
+                                            std::max(p2,1U),arg3,arg4,arg5,arg6,(double)arg3*arg4*arg5*arg6);
               }
               pos = vector(check_size(arg3,arg4,arg5,(unsigned int)opcode[4]));
               opcode.resize(1,15,1,1,0,0,0,1);

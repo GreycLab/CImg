@@ -18999,7 +18999,12 @@ namespace cimg_library {
               s1 = ss8; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_begin_t) code.swap(code_begin_t);
-                arg1 = compile(s1,se1,depth1,p_ref,block_flags | 4);
+                try {
+                  arg1 = compile(s1,se1,depth1,p_ref,block_flags | 4);
+                } catch (...) {
+                  if (!is_inside_begin_t) code.swap(code_begin_t);
+                  throw;
+                }
                 if (!is_inside_begin_t) code.swap(code_begin_t);
                 _cimg_mp_return(arg1);
               } else _cimg_mp_return_nan();
@@ -20387,7 +20392,12 @@ namespace cimg_library {
               s1 = ss6; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_end_t) code.swap(code_end_t);
-                compile(s1,se1,depth1,p_ref,16);
+                try {
+                  compile(s1,se1,depth1,p_ref,block_flags | 16);
+                } catch (...) {
+                  if (!is_inside_end_t) code.swap(code_end_t);
+                  throw;
+                }
                 if (!is_inside_end_t) code.swap(code_end_t);
                 is_end_code = true;
               }

@@ -16005,7 +16005,7 @@ namespace cimg_library {
       const CImg<T>& imgin;
 
       unsigned int break_type, constcache_size, debug_indent, mem_img_index, mem_img_median, mem_img_norm, mempos,
-        _0_index, _1_index, result_dim, result_end_dim;
+        _0_index, _1_index, result_dim, result_end_dim, result_end_index;
       bool is_end_code, is_pixelwise_evaluation, is_noncritical_run, is_parallelizable, need_input_copy, return_comp;
       const char *const calling_function, *s_op, *ss_op;
       double *result, *result_end;
@@ -16023,7 +16023,7 @@ namespace cimg_library {
 #define _cimg_mp_check_type(arg,n_arg,mode,N) check_type(arg,n_arg,mode,N,ss,se,saved_char)
 #define _cimg_mp_const_scalar(val) _cimg_mp_return(const_scalar((double)(val)))
 #define _cimg_mp_op(s) s_op = s; ss_op = ss
-#define _cimg_mp_return(x) { *se = saved_char; s_op = previous_s_op; ss_op = previous_ss_op; return x; }
+#define _cimg_mp_return(x) { *se = saved_char; s_op = previous_s_op; ss_op = previous_ss_op; return check_return(x); }
 #define _cimg_mp_return_nan() _cimg_mp_return(_cimg_mp_slot_nan)
 #define _cimg_mp_same(x) _cimg_mp_return(same(x));
 #define _cimg_mp_scalar0(op) _cimg_mp_return(scalar0(mp_##op))
@@ -16066,7 +16066,7 @@ namespace cimg_library {
         p_break((CImg<ulongT>*)(cimg_ulong)-2),
         imgin(img_input),
         break_type(0),constcache_size(0),debug_indent(0),mem_img_index(~0U),mem_img_median(~0U),mem_img_norm(~0U),
-          _0_index(~0U),_1_index(~0U),result_dim(0),result_end_dim(0),
+          _0_index(~0U),_1_index(~0U),result_dim(0),result_end_dim(0),result_end_index(~0U),
         is_pixelwise_evaluation(_is_pixelwise_evaluation),is_noncritical_run(false),is_parallelizable(true),
         need_input_copy(false),calling_function(funcname?funcname:"cimg_math_parser"),
         s_op(0),ss_op(0),
@@ -16160,6 +16160,7 @@ namespace cimg_library {
         if (mem._width>=256 && mem._width - mempos>=mem._width/2) mem.resize(mempos,1,1,1,-1);
         result_dim = size(ind_result);
         result = mem._data + ind_result;
+        result_end = result_end_index!=~0U?mem._data + result_end_index:0;
 
         // Free resources used for compiling expression and prepare evaluation.
         memtype.assign();
@@ -16184,7 +16185,7 @@ namespace cimg_library {
         imgout(CImg<T>::empty()),
         p_break((CImg<ulongT>*)(cimg_ulong)-2),p_code_end(0),
         imgin(CImg<T>::const_empty()),
-        break_type(0),constcache_size(0),debug_indent(0),result_dim(0),result_end_dim(0),
+        break_type(0),constcache_size(0),debug_indent(0),result_dim(0),result_end_dim(0),result_end_index(~0U),
         is_pixelwise_evaluation(false),is_noncritical_run(false),is_parallelizable(true),need_input_copy(false),
         calling_function(0),
         s_op(0),ss_op(0),
@@ -16204,6 +16205,7 @@ namespace cimg_library {
         p_break(mp.p_break),p_code_end(mp.p_code_end),
         imgin(mp.imgin),
         break_type(0),constcache_size(0),debug_indent(0),result_dim(mp.result_dim),result_end_dim(mp.result_end_dim),
+        result_end_index(~0U),
         is_pixelwise_evaluation(mp.is_pixelwise_evaluation),is_noncritical_run(mp.is_noncritical_run),
         is_parallelizable(mp.is_parallelizable),need_input_copy(mp.need_input_copy),
         calling_function(0),
@@ -16233,6 +16235,9 @@ namespace cimg_library {
                                       (ss - 4)>expr._data?ss - 4:expr._data);
         }
         char c1, c2;
+
+        return_comp = false;
+        if (p_ref) { *p_ref = 0; p_ref[1] = p_ref[2] = p_ref[3] = p_ref[4] = p_ref[5] = p_ref[6] = ~0U; }
 
         // Simplify expression when possible.
         do {
@@ -16275,8 +16280,6 @@ namespace cimg_library {
         double val = 0, val1, val2, val3;
         mp_func op;
 
-        return_comp = false;
-
         // Bits of 'block_flags' tell about in which code block we currently are:
         // 0: critical(), 1: begin(), 2: begin_t(), 3: end(), 4: end_t(), 5: is_new_variable_assignment
         const bool
@@ -16300,7 +16303,6 @@ namespace cimg_library {
         // When p_ref[0]==3, p_ref = [ 3, image_ind (or ~0U), is_relative, x, y, z, c ].
         // When p_ref[0]==4, p_ref = [ 4, image_ind (or ~0U), is_relative, offset ].
         // When p_ref[0]==5, p_ref = [ 5, image_ind (or ~0U), is_relative, x, y, z ].
-        if (p_ref) { *p_ref = 0; p_ref[1] = p_ref[2] = p_ref[3] = p_ref[4] = p_ref[5] = p_ref[6] = ~0U; }
 
         const char saved_char = *se; *se = 0;
         const unsigned int clevel = level[ss - expr._data], clevel1 = clevel + 1;
@@ -16318,11 +16320,11 @@ namespace cimg_library {
           else if (!cimg::strcasecmp(s,"nan")) { val = cimg::type<double>::nan(); nb = 1; }
         } else if (*s=='0' && (s[1]=='x' || s[1]=='X') && s[2]!='-') { // Hexadecimal literal
           cimg_uint64 num;
-          if ((nb = cimg_sscanf(s + 2,cimg_fhex64 "%c",&num,&sep))==1 || (nb==2 && sep=='%'))
+          if ((nb = cimg_sscanf(s + 2,cimg_fhex64 "%c%c",&num,&sep,&end))==1 || (nb==2 && sep=='%'))
             val = (double)num;
         } else if (*s=='0' && (s[1]=='b' || s[1]=='B') && s[2]!='-') { // Binary literal
           variable_name.assign(65);
-          if ((nb = cimg_sscanf(s + 2,"%64[01]%c",variable_name.data(),&sep))==1 || (nb==2 && sep=='%'))
+          if ((nb = cimg_sscanf(s + 2,"%64[01]%c%c",variable_name.data(),&sep,&end))==1 || (nb==2 && sep=='%'))
             val = (double)cimg::strtoll(variable_name,0,2);
           variable_name.assign();
         }
@@ -16477,8 +16479,8 @@ namespace cimg_library {
               img_stats.assign(1,15,1,1,0).fill(imgin.get_stats(),false);
               mem_img_stats.assign(1,15,1,1,~0U);
             }
-            if (mem_img_stats[arg2]==~0U) mem_img_stats[arg2] = const_scalar(img_stats[arg2]);
             if (arg1==8) _cimg_mp_const_scalar(std::sqrt(img_stats[arg2])); // id: std variation
+            if (mem_img_stats[arg2]==~0U) mem_img_stats[arg2] = const_scalar(img_stats[arg2]);
             _cimg_mp_return(mem_img_stats[arg2]);
           }
         } else if (ss3==se) { // Three-chars reserved variable
@@ -16512,10 +16514,15 @@ namespace cimg_library {
         }
 
         // Declare / assign variable, vector value or image value.
-        for (s = ss1; s<se1; ++s) {
+        for (s = ss1, s0 = ss1; s<se1; ++s) {
           if (!(s = (char*)std::memchr(s,'=',se1 - s))) break;
+          while (s0<s && (*s0!='?' || level[s0 - expr._data]!=clevel)) ++s0;
+          if (s0<s) break;
           ps = s - 1; ns = s + 1;
           const char pc = *ps;
+          if (level[s - expr._data]==clevel && *ns!='=' &&
+              (pc=='+' || pc=='-' || pc=='*' || pc=='/' || pc=='%' || pc=='&' || pc=='|' || pc=='^' ||
+               ((pc=='<' || pc=='>') && s>=ss2 && *(s - 2)==pc))) break;
           if (level[s - expr._data]==clevel &&
               *ns!='=' && pc!='=' && pc!='>' && pc!='<' && pc!='!' &&
               pc!='+' && pc!='-' && pc!='*' && pc!='/' && pc!='%' &&
@@ -16527,18 +16534,21 @@ namespace cimg_library {
             _cimg_mp_op("Operator '='");
 
             // Assign image value (direct).
-            if (l_variable_name>2 && (*ss=='i' || *ss=='j' || *ss=='I' || *ss=='J') && (*ss1=='(' || *ss1=='[') &&
-                (reserved_label[(int)*ss]==~0U || *ss1=='(' || !is_vector(reserved_label[(int)*ss]))) {
+            s1 = ss1; while (s1<ve1 && cimg::is_blank(*s1)) ++s1;
+            if (l_variable_name>2 && (*ss=='i' || *ss=='j' || *ss=='I' || *ss=='J') && (*s1=='(' || *s1=='[') &&
+                (reserved_label[(int)*ss]==~0U || *s1=='(' || !is_vector(reserved_label[(int)*ss]))) {
               is_relative = *ss=='j' || *ss=='J';
 
-              if (*ss1=='[' && *ve1==']') { // i/j/I/J[_#ind,offset] = value
+              if (*s1=='[' && *ve1==']') { // i/j/I/J[_#ind,offset] = value
                 if (!is_inside_critical) is_parallelizable = false;
-                if (*ss2=='#') { // Index specified
-                  s0 = next_arg(ss3,ve1,clevel1);
-                  p1 = compile(ss3,s0++,depth1,0,block_flags);
-                  _cimg_mp_check_notnan_index(p1,ss3);
+                s0 = s1 + 1; while (s0<ve1 && cimg::is_blank(*s0)) ++s0;
+                if (*s0=='#') { // Index specified
+                  s1 = next_arg(++s0,ve1,clevel1);
+                  p1 = compile(s0,s1++,depth1,0,block_flags);
+                  _cimg_mp_check_notnan_index(p1,s0);
                   _cimg_mp_check_list();
-                } else { p1 = ~0U; s0 = ss2; }
+                  s0 = s1;
+                } else p1 = ~0U;
                 arg1 = compile(s0,ve1,depth1,0,block_flags); // Offset
                 _cimg_mp_check_type(arg1,0,1,0);
                 arg2 = compile(s + 1,se,depth1,0,block_flags); // Value to assign
@@ -16549,29 +16559,9 @@ namespace cimg_library {
                     p3 = (unsigned int)cimg::mod((int)mem[p1],imglist.width());
                     p2 = imglist[p3]._spectrum;
                   } else p2 = imgin._spectrum;
-                  if (!p2) _cimg_mp_return(0);
+                  if (!p2) { return_comp = false; _cimg_mp_return(0); }
                   _cimg_mp_check_type(arg2,2,2,p2);
-                  if (p_ref && !is_comp_vector(arg2)) {
-                    add_opcode(mp_vector_copy,pos = vector(p2),arg2,p2);
-                    arg2 = pos;
-                  }
-                } else {
-                  if (p_ref && !is_comp_scalar(arg2)) {
-                    add_opcode(mp_copy,pos = scalar(),arg2);
-                    arg2 = pos;
-                  }
-                  p2 = 0;
-                }
-
-                if (p_ref) {
-                  *p_ref = *ss=='I' || *ss=='J'?4:2;
-                  p_ref[1] = p1;
-                  p_ref[2] = (unsigned int)is_relative;
-                  p_ref[3] = arg1;
-                  if (is_vector(arg2)) set_reserved_vector(arg2); // Prevent from being used in further optimization
-                  else if (is_comp_scalar(arg2)) memtype[arg2] = -1;
-                  if (is_comp_scalar(arg1)) memtype[arg1] = -1;
-                }
+                } else p2 = 0;
 
                 if ((p1==~0U && imgout) || (p1!=~0U && imglist)) {
                   if (*ss>='i')
@@ -16581,22 +16571,53 @@ namespace cimg_library {
                   else
                     add_opcode(is_relative?mp_set_Joff_v:mp_set_Ioff_v,arg2,p1,arg1,size(arg2));
                 }
+
+                if (p_ref) {
+                  *p_ref = *ss=='I' || *ss=='J'?4:2;
+                  p_ref[1] = p1;
+                  p_ref[2] = (unsigned int)is_relative;
+                  p_ref[3] = arg1;
+                  if (is_scalar(arg2)) {
+                    if (*ss<'i') {
+                      if (p1!=~0U) {
+                        _cimg_mp_check_const_index(p1);
+                        p3 = (unsigned int)cimg::mod((int)mem[p1],imglist.width());
+                        p2 = imglist[p3]._spectrum;
+                      } else p2 = imgin._spectrum;
+                      if (!p2) { return_comp = false; _cimg_mp_return(0); }
+                      add_opcode(mp_vector_init,pos = vector(p2),p2,1,arg2,0);
+                      arg2 = pos;
+                      set_reserved_vector(arg2);
+                    } else {
+                      if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                      memtype[arg2] = -1;
+                    }
+                  } else {
+                    if (!is_comp_vector(arg2)) { add_opcode(mp_vector_copy,pos = vector(p2),arg2,p2); arg2 = pos; }
+                    set_reserved_vector(arg2);
+                  }
+                  if (p1!=~0U && is_comp_scalar(p1)) memtype[p1] = -1;
+                  if (is_comp_scalar(arg1)) memtype[arg1] = -1;
+                }
                 _cimg_mp_return(arg2);
               }
 
-              if (*ss1=='(' && *ve1==')') { // i/j/I/J(_#ind,_x,_y,_z,_c) = value
+              if (*s1=='(' && *ve1==')') { // i/j/I/J(_#ind,_x,_y,_z,_c) = value
                 if (!is_inside_critical) is_parallelizable = false;
-                if (*ss2=='#') { // Index specified
-                  s0 = next_arg(ss3,ve1,clevel1);
-                  p1 = compile(ss3,s0++,depth1,0,block_flags);
-                  _cimg_mp_check_notnan_index(p1,ss3);
+                s0 = s1 + 1; while (s0<ve1 && cimg::is_blank(*s0)) ++s0;
+                if (*s0=='#') { // Index specified
+                  s1 = next_arg(++s0,ve1,clevel1);
+                  p1 = compile(s0,s1++,depth1,0,block_flags);
+                  _cimg_mp_check_notnan_index(p1,s0);
                   _cimg_mp_check_list();
-                } else { p1 = ~0U; s0 = ss2; }
+                  s0 = s1;
+                } else p1 = ~0U;
                 arg1 = is_relative?0U:(unsigned int)_cimg_mp_slot_x;
                 arg2 = is_relative?0U:(unsigned int)_cimg_mp_slot_y;
                 arg3 = is_relative?0U:(unsigned int)_cimg_mp_slot_z;
                 arg4 = is_relative?0U:(unsigned int)_cimg_mp_slot_c;
                 arg5 = compile(s + 1,se,depth1,0,block_flags); // Value to assign
+                const bool is_comp_arg5 = return_comp;
                 _cimg_mp_check_type(arg5,2,*ss>='i'?1:3,0);
                 if (s0<ve1) { // X or [ X,_Y,_Z,_C ]
                   s1 = next_arg(s0,ve1,clevel1);
@@ -16628,16 +16649,17 @@ namespace cimg_library {
                     p3 = (unsigned int)cimg::mod((int)mem[p1],imglist.width());
                     p2 = imglist[p3]._spectrum;
                   } else p2 = imgin._spectrum;
-                  if (!p2) _cimg_mp_return(0);
+                  if (!p2) { return_comp = false; _cimg_mp_return(0); }
                   _cimg_mp_check_type(arg5,2,2,p2);
-                  if (p_ref && !is_comp_vector(arg5)) {
-                    add_opcode(mp_vector_copy,pos = vector(p2),arg5,p2); arg5 = pos;
-                  }
-                } else {
-                  if (p_ref && !is_comp_scalar(arg5)) {
-                    add_opcode(mp_copy,pos = scalar(),arg5); arg5 = pos;
-                  }
-                  p2 = 0;
+                } else p2 = 0;
+
+                if ((p1==~0U && imgout) || (p1!=~0U && imglist)) {
+                  if (*ss>='i')
+                    add_opcode(is_relative?mp_set_jxyzc:mp_set_ixyzc,arg5,p1,arg1,arg2,arg3,arg4);
+                  else if (is_scalar(arg5))
+                    add_opcode(is_relative?mp_set_Jxyz_s:mp_set_Ixyz_s,arg5,p1,arg1,arg2,arg3);
+                  else
+                    add_opcode(is_relative?mp_set_Jxyz_v:mp_set_Ixyz_v,arg5,p1,arg1,arg2,arg3,size(arg5));
                 }
 
                 if (p_ref) {
@@ -16648,23 +16670,31 @@ namespace cimg_library {
                   p_ref[4] = arg2;
                   p_ref[5] = arg3;
                   p_ref[6] = arg4;
-                  if (is_vector(arg5)) set_reserved_vector(arg5); // Prevent from being used in further optimization
-                  else if (is_comp_scalar(arg5)) memtype[arg5] = -1;
+                  if (is_scalar(arg5)) {
+                    if (*ss<'i') {
+                      if (p1!=~0U) {
+                        _cimg_mp_check_const_index(p1);
+                        p3 = (unsigned int)cimg::mod((int)mem[p1],imglist.width());
+                        p2 = imglist[p3]._spectrum;
+                      } else p2 = imgin._spectrum;
+                      if (!p2) { return_comp = false; _cimg_mp_return(0); }
+                      add_opcode(mp_vector_init,pos = vector(p2),p2,1,arg5,0);
+                      arg5 = pos;
+                      set_reserved_vector(arg5);
+                    } else {
+                      if (!is_comp_scalar(arg5)) { add_opcode(mp_copy,pos = scalar(),arg5); arg5 = pos; }
+                      memtype[arg5] = -1;
+                    }
+                  } else {
+                    if (!is_comp_vector(arg5)) { add_opcode(mp_vector_copy,pos = vector(p2),arg5,p2); arg5 = pos; }
+                    set_reserved_vector(arg5);
+                  }
                   if (p1!=~0U && is_comp_scalar(p1)) memtype[p1] = -1;
                   if (is_comp_scalar(arg1)) memtype[arg1] = -1;
                   if (is_comp_scalar(arg2)) memtype[arg2] = -1;
                   if (is_comp_scalar(arg3)) memtype[arg3] = -1;
                   if (is_comp_scalar(arg4)) memtype[arg4] = -1;
-                }
-
-                if ((p1==~0U && imgout) || (p1!=~0U && imglist)) {
-                  if (*ss>='i')
-                    add_opcode(is_relative?mp_set_jxyzc:mp_set_ixyzc,arg5,p1,arg1,arg2,arg3,arg4);
-                  else if (is_scalar(arg5))
-                    add_opcode(is_relative?mp_set_Jxyz_s:mp_set_Ixyz_s,arg5,p1,arg1,arg2,arg3);
-                  else
-                    add_opcode(is_relative?mp_set_Jxyz_v:mp_set_Ixyz_v,arg5,p1,arg1,arg2,arg3,size(arg5));
-                }
+                } else return_comp = is_comp_arg5;
                 _cimg_mp_return(arg5);
               }
             }
@@ -16672,20 +16702,29 @@ namespace cimg_library {
             // Assign vector value (direct).
             if (l_variable_name>3 && *ve1==']' && *ss!='[') {
               s0 = ve1; while (s0>ss && (*s0!='[' || level[s0 - expr._data]!=clevel)) --s0;
-              if (s0>ss && cimg::is_varname(ss,s0 - ss)) {
-                variable_name[s0 - ss] = 0; // Remove brackets in variable name
+              s1 = s0; while (s1>ss && cimg::is_blank(*(s1 - 1))) --s1;
+              if (s1>ss && cimg::is_varname(ss,s1 - ss)) {
+                variable_name[s1 - ss] = 0; // Remove brackets in variable name
                 if (*variable_name=='_' && (variable_name[1]=='0' || variable_name[1]=='1') &&
                     !variable_name[2]) // Force '_0' and '_1' to be allocated
-                  arg1 = compile(ss,s0,depth1,0,block_flags);
+                  arg1 = compile(ss,s1,depth1,0,block_flags);
                 else {
                   get_variable_pos(variable_name,arg1,arg2);
                   arg1 = arg2!=~0U?reserved_label[arg2]:arg1!=~0U?variable_pos[arg1]:~0U; // Vector slot
                 }
 
                 if (arg1==~0U)
-                  compile(ss,s0,depth1,0,block_flags); // Variable does not exist -> error
+                  arg1 = compile(ss,s1,depth1,0,block_flags); // Variable does not exist -> error (or built-in)
                 if (is_scalar(arg1))
                   compile(ss,ve1 + 1,depth1,0,block_flags); // Variable is not a vector -> error
+                if (is_const_vector_slot(arg1)) {
+                  cimg::strellipsize(variable_name,64);
+                  _cimg_mp_strerr;
+                  throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                              "CImg<%s>::%s: %s: Invalid const lvalue '%s', "
+                                              "in expression '%s'.",
+                                              pixel_type(),_cimg_mp_calling_function,s_op,variable_name._data,s0);
+                }
 
                 arg2 = compile(++s0,ve1,depth1,0,block_flags); // Index
                 p3 = code.size();
@@ -16742,12 +16781,14 @@ namespace cimg_library {
             // Assign user-defined macro.
             if (l_variable_name>2 && *ve1==')' && *ss!='(') {
               s0 = ve1; while (s0>ss && *s0!='(') --s0;
-              if (cimg::is_varname(ss,s0 - ss) && std::strncmp(variable_name,"debug(",6) &&
-                  std::strncmp(variable_name,"print(",6)) { // Valid macro name
+              s2 = s0; while (s2>ss && cimg::is_blank(*(s2 - 1))) --s2;
+              if (cimg::is_varname(ss,s2 - ss) &&
+                  (s2 - ss!=5 || (std::strncmp(variable_name,"debug",5) &&
+                                  std::strncmp(variable_name,"print",5)))) { // Valid macro name
                 s0 = variable_name._data + (s0 - ss);
-                *s0 = 0;
+                variable_name[s2 - ss] = 0;
                 s1 = variable_name._data + l_variable_name - 1; // Pointer to closing parenthesis
-                CImg<charT>(variable_name._data,(unsigned int)(s0 - variable_name._data + 1)).move_to(macro_def,0);
+                CImg<charT>(variable_name._data,(unsigned int)(s2 - ss + 1)).move_to(macro_def,0);
                 ++s; while (*s && cimg::is_blank(*s)) ++s;
                 unsigned int mlen = (unsigned int)(se - s  + 1);
                 CImg<charT>(s,mlen).move_to(macro_body,0);
@@ -16936,6 +16977,12 @@ namespace cimg_library {
                           (fn==mp_cumulate || fn==mp_equalize || fn==mp_mirror || fn==mp_noise || fn==mp_normalize ||
                            fn==mp_permute || fn==mp_reverse || fn==mp_shift || fn==mp_sort) &&
                           pop[1]==arg3 && pop[2]==arg1 && is_comp_vector(arg3)) {
+                        const unsigned int arg3_end = arg3 + size(arg3);
+                        for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                          for (unsigned int k = 1; k<code[i].size(); ++k)
+                            if (code[i][k]>=arg3 && code[i][k]<=arg3_end) { is_sth = false; break; }
+                      } else is_sth = false;
+                      if (is_sth) {
                         // Spot cases 'X = func(X)' -> call in-place version of 'func()'.
                         pop[0] = (ulongT)(fn==mp_cumulate?mp_cumulate_ip:
                                           fn==mp_equalize?mp_equalize_ip:
@@ -16952,7 +16999,7 @@ namespace cimg_library {
                           std::memset(&memtype[mempos],0,sizeof(intT)*(size(arg3) + 1));
                         }
                       } else {
-                        is_sth = is_sth && is_comp_vector(arg3) && pop[1]==arg3 &&
+                        is_sth = code.size()>0 && is_comp_vector(arg3) && pop[1]==arg3 &&
                           fn!=mp_set_Ioff_v && fn!=mp_set_Joff_v && fn!=mp_set_Ixyz_v && fn!=mp_set_Jxyz_v;
                         if (is_sth) {
                           const unsigned int arg1_end = arg1 + size(arg1);
@@ -17006,8 +17053,6 @@ namespace cimg_library {
 
             // Assign lvalue (the variable name was not valid for a direct assignment).
             arg1 = ~0U;
-            is_sth = (bool)std::strchr(variable_name,'?'); // Contains_ternary_operator?
-            if (is_sth) break; // Do nothing and make ternary operator priority over assignment
 
             if (l_variable_name>2 && (std::strchr(variable_name,'(') || std::strchr(variable_name,'['))) {
               ref.assign(7);
@@ -17015,11 +17060,15 @@ namespace cimg_library {
               p3 = code.size();
               arg2 = compile(s + 1,se,depth1,0,block_flags); // Value to assign
 
-              if (*ref==1) { // Vector value (scalar): (V[k]) = scalar
+              if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): (V[k]) = scalar
                 _cimg_mp_check_type(arg2,2,1,0);
                 arg3 = ref[1]; // Vector slot
                 arg4 = ref[2]; // Index
-                if (p_ref) std::memcpy(p_ref,ref,siz_ref);
+                if (p_ref) {
+                  std::memcpy(p_ref,ref,siz_ref);
+                  if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                  memtype[arg2] = -1;
+                }
                 add_opcode(mp_vector_set_off,arg2,arg3,size(arg3),arg4);
                 _cimg_mp_return(arg2);
               }
@@ -17030,7 +17079,11 @@ namespace cimg_library {
                 p1 = ref[1]; // Index
                 is_relative = (bool)ref[2];
                 arg3 = ref[3]; // Offset
-                if (p_ref) std::memcpy(p_ref,ref,siz_ref);
+                if (p_ref) {
+                  std::memcpy(p_ref,ref,siz_ref);
+                  if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                  memtype[arg2] = -1;
+                }
                 if ((p1==~0U && imgout) || (p1!=~0U && imglist))
                   add_opcode(is_relative?mp_set_joff:mp_set_ioff,arg2,p1,arg3);
                 _cimg_mp_return(arg2);
@@ -17045,7 +17098,11 @@ namespace cimg_library {
                 arg4 = ref[4]; // Y
                 arg5 = ref[5]; // Z
                 arg6 = ref[6]; // C
-                if (p_ref) std::memcpy(p_ref,ref,siz_ref);
+                if (p_ref) {
+                  std::memcpy(p_ref,ref,siz_ref);
+                  if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                  memtype[arg2] = -1;
+                }
                 if ((p1==~0U && imgout) || (p1!=~0U && imglist))
                   add_opcode(is_relative?mp_set_jxyzc:mp_set_ixyzc,arg2,p1,arg3,arg4,arg5,arg6);
                 _cimg_mp_return(arg2);
@@ -17057,12 +17114,30 @@ namespace cimg_library {
                 p1 = ref[1]; // Index
                 is_relative = (bool)ref[2];
                 arg3 = ref[3]; // Offset
-                if (p_ref) std::memcpy(p_ref,ref,siz_ref);
                 if ((p1==~0U && imgout) || (p1!=~0U && imglist)) {
                   if (is_scalar(arg2)) add_opcode(is_relative?mp_set_Joff_s:mp_set_Ioff_s,arg2,p1,arg3);
                   else {
                     _cimg_mp_check_const_index(p1);
                     add_opcode(is_relative?mp_set_Joff_v:mp_set_Ioff_v,arg2,p1,arg3,size(arg2));
+                  }
+                }
+                if (p_ref) {
+                  std::memcpy(p_ref,ref,siz_ref);
+                  if (is_scalar(arg2)) {
+                    if (size(arg1)) {
+                      add_opcode(mp_vector_init,pos = vector(size(arg1)),size(arg1),1,arg2,0);
+                      arg2 = pos;
+                      set_reserved_vector(arg2);
+                    } else {
+                      if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                      memtype[arg2] = -1;
+                    }
+                  } else {
+                    if (!is_comp_vector(arg2)) {
+                      add_opcode(mp_vector_copy,pos = vector(size(arg2)),arg2,size(arg2));
+                      arg2 = pos;
+                    }
+                    set_reserved_vector(arg2);
                   }
                 }
                 _cimg_mp_return(arg2);
@@ -17076,7 +17151,6 @@ namespace cimg_library {
                 arg3 = ref[3]; // X
                 arg4 = ref[4]; // Y
                 arg5 = ref[5]; // Z
-                if (p_ref) std::memcpy(p_ref,ref,siz_ref);
                 if ((p1==~0U && imgout) || (p1!=~0U && imglist)) {
                   if (is_scalar(arg2)) add_opcode(is_relative?mp_set_Jxyz_s:mp_set_Ixyz_s,arg2,p1,arg3,arg4,arg5);
                   else {
@@ -17084,10 +17158,29 @@ namespace cimg_library {
                     add_opcode(is_relative?mp_set_Jxyz_v:mp_set_Ixyz_v,arg2,p1,arg3,arg4,arg5,size(arg2));
                   }
                 }
+                if (p_ref) {
+                  std::memcpy(p_ref,ref,siz_ref);
+                  if (is_scalar(arg2)) {
+                    if (size(arg1)) {
+                      add_opcode(mp_vector_init,pos = vector(size(arg1)),size(arg1),1,arg2,0);
+                      arg2 = pos;
+                      set_reserved_vector(arg2);
+                    } else {
+                      if (!is_comp_scalar(arg2)) { add_opcode(mp_copy,pos = scalar(),arg2); arg2 = pos; }
+                      memtype[arg2] = -1;
+                    }
+                  } else {
+                    if (!is_comp_vector(arg2)) {
+                      add_opcode(mp_vector_copy,pos = vector(size(arg2)),arg2,size(arg2));
+                      arg2 = pos;
+                    }
+                    set_reserved_vector(arg2);
+                  }
+                }
                 _cimg_mp_return(arg2);
               }
 
-              if (is_vector(arg1)) { // Vector variable: (V) = value
+              if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: (V) = value
                 _cimg_mp_check_type(arg2,2,3,size(arg1));
                 if (is_vector(arg2)) { // From vector
                   if (arg1!=arg2) {
@@ -17098,6 +17191,12 @@ namespace cimg_library {
                         (fn==mp_cumulate || fn==mp_equalize || fn==mp_mirror || fn==mp_noise || fn==mp_normalize ||
                          fn==mp_permute || fn==mp_reverse || fn==mp_shift || fn==mp_sort) &&
                         pop[1]==arg2 && pop[2]==arg1 && is_comp_vector(arg2)) {
+                      const unsigned int arg2_end = arg2 + size(arg2);
+                      for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                        for (unsigned int k = 1; k<code[i].size(); ++k)
+                          if (code[i][k]>=arg2 && code[i][k]<=arg2_end) { is_sth = false; break; }
+                    } else is_sth = false;
+                    if (is_sth) {
                       // Spot cases 'X = func(X)' -> call in-place version of 'func()'.
                       pop[0] = (ulongT)(fn==mp_cumulate?mp_cumulate_ip:
                                         fn==mp_equalize?mp_equalize_ip:
@@ -17114,7 +17213,7 @@ namespace cimg_library {
                         std::memset(&memtype[mempos],0,sizeof(int)*(size(arg2) + 1));
                       }
                     } else {
-                      is_sth = is_sth && is_comp_vector(arg2) && pop[1]==arg2 &&
+                      is_sth = code.size()>0 && is_comp_vector(arg2) && pop[1]==arg2 &&
                         fn!=mp_set_Ioff_v && fn!=mp_set_Joff_v &&
                         fn!=mp_set_Ixyz_v && fn!=mp_set_Jxyz_v;
                       if (is_sth) {
@@ -17141,7 +17240,8 @@ namespace cimg_library {
                 _cimg_mp_return(arg1);
               }
 
-              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c) { // Scalar variable: (s) = scalar
+              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c &&
+                  !is_const_vector_slot(arg1)) { // Scalar variable: (s) = scalar
                 _cimg_mp_check_type(arg2,2,1,0);
                 if (arg1!=arg2) {
                   is_sth = code.size()>0;
@@ -17179,7 +17279,8 @@ namespace cimg_library {
                                         "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                         "in expression '%s'.",
                                         pixel_type(),_cimg_mp_calling_function,s_op,
-                                        arg1!=~0U && is_const_scalar(arg1)?"const ":"",
+                                        (arg1!=~0U && (is_const_scalar(arg1) || is_const_vector_slot(arg1))) ||
+                                        (ref && *ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                         variable_name._data,s0);
           }
         }
@@ -17192,7 +17293,12 @@ namespace cimg_library {
           }
         if (is_sth) goto cimg_skip_iterative_operator_parsing;
 
-        for (s = se2, ps = se3, ns = ps - 1; s>ss1; --s, --ps, --ns) // Here, ns = ps - 1
+        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) { // Here, ns = ps - 1
+          if (*ps=='?' && level[ps - expr._data]==clevel) break;
+          if (*s=='=' && s[1]!='=' && level[s - expr._data]==clevel &&
+              (*ps=='+' || *ps=='-' || *ps=='%' || *ps=='&' || *ps=='|' ||
+               ((*ps=='*' || *ps=='/' || *ps=='^') && *ns!=*ps) ||
+               ((*ps=='>' || *ps=='<') && *ns==*ps))) break;
           if (*s=='=' && (*ps=='*' || *ps=='/' || *ps=='^') && *ns==*ps &&
               level[s - expr._data]==clevel) { // Self-operators for complex numbers only (**=,//=,^^=)
             _cimg_mp_op(*ps=='*'?"Operator '**='":*ps=='/'?"Operator '//='":"Operator '^^='");
@@ -17202,12 +17308,27 @@ namespace cimg_library {
             arg2 = compile(s + 1,se,depth1,0,block_flags); // Right operand
             _cimg_mp_check_type(arg1,1,2,2);
             _cimg_mp_check_type(arg2,2,3,2);
+            if (!*ref && is_const_vector_slot(arg1)) {
+              variable_name.assign(ss,(unsigned int)(ps - ss)).back() = 0;
+              cimg::strpare(variable_name,false,true);
+              cimg::strellipsize(variable_name,64);
+              _cimg_mp_strerr;
+              throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                          "CImg<%s>::%s: %s: Invalid const lvalue '%s', "
+                                          "in expression '%s'.",
+                                          pixel_type(),_cimg_mp_calling_function,s_op,
+                                          variable_name._data,s0);
+            }
             if (is_vector(arg2)) { // Complex **= complex
               if (*ps=='*') add_opcode(mp_complex_mul,arg1,arg1,arg2);
               else if (*ps=='/') add_opcode(mp_complex_div_vv,arg1,arg1,arg2);
               else add_opcode(mp_complex_pow_vv,arg1,arg1,arg2);
             } else { // Complex **= scalar
-              if (arg2==1) _cimg_mp_return(arg1);
+              if (arg2==1) {
+                if (*ref && p_ref) std::memcpy(p_ref,ref,siz_ref);
+                else if (!*ref) return_comp = false;
+                _cimg_mp_return(arg1);
+              }
               if (*ps=='*') _cimg_mp_self_vector2(mp_self_vector_mul_s,arg1,arg2);
               else if (*ps=='/') _cimg_mp_self_vector2(mp_self_vector_div_s,arg1,arg2);
               else if (arg2==2) add_opcode(mp_complex_sqr,arg1,2,arg1);
@@ -17236,11 +17357,13 @@ namespace cimg_library {
                 if (p1!=~0U) _cimg_mp_check_const_index(p1);
                 add_opcode(is_relative?mp_set_Jxyz_v:mp_set_Ixyz_v,arg1,p1,arg3,arg4,arg5,size(arg1));
               }
-            }
+            } else return_comp = false;
             _cimg_mp_return(arg1);
           }
+        }
 
-        for (s = se2, ps = se3, ns = ps - 1; s>ss1; --s, --ps, --ns) // Here, ns = ps - 1
+        for (ns = ss, ps = ss1, s = ss2; s<se1; ++ns, ++ps, ++s) { // Here, ns = ps - 1
+          if (*ps=='?' && level[ps - expr._data]==clevel) break;
           if (*s=='=' && (*ps=='+' || *ps=='-' || *ps=='*' || *ps=='/' || (*ps=='%' && s[1]!='=') ||
                           *ps=='&' || *ps=='^' || *ps=='|' ||
                           (*ps=='>' && *ns=='>') || (*ps=='<' && *ns=='<')) &&
@@ -17305,17 +17428,20 @@ namespace cimg_library {
             arg2 = compile(s + 1,se,depth1,0,block_flags); // Value to apply
 
             // Check for particular case to be simplified.
-            if ((*ref || is_vector(arg1) || is_reserved(arg1)) &&
+            if (((*ref && (*ref!=1 || !is_const_vector_slot(ref[1]))) ||
+                 ((is_vector(arg1) || (is_reserved(arg1) && is_scalar(arg1))) && !is_const_vector_slot(arg1))) &&
                 (((op==mp_self_add || op==mp_self_sub) && !arg2) ||
-                 ((op==mp_self_mul || op==mp_self_div || op==mp_self_pow) && arg2==1)))
+                 ((op==mp_self_mul || op==mp_self_div || op==mp_self_pow) && arg2==1))) {
+              if (*ref && p_ref) std::memcpy(p_ref,ref,siz_ref);
               _cimg_mp_return(arg1);
+            }
             if (op==mp_self_pow && (arg2==0 || arg2==2) && !*ref && is_scalar(arg1) && is_reserved(arg1)) {
               if (arg2) add_opcode(mp_sqr,arg1,arg1);
               else add_opcode(mp_copy,arg1,1);
               _cimg_mp_return(arg1);
             }
 
-            if (*ref==1) { // Vector value (scalar): V[k] += scalar
+            if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): V[k] += scalar
               _cimg_mp_check_type(arg2,2,1,0);
               arg3 = ref[1]; // Vector slot
               arg4 = ref[2]; // Index
@@ -17382,15 +17508,17 @@ namespace cimg_library {
               _cimg_mp_return(arg1);
             }
 
-            if (is_vector(arg1)) { // Vector variable: V += value
+            if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: V += value
               _cimg_mp_check_type(arg2,2,3,size(arg1));
               _cimg_mp_self_vector2(is_scalar(arg2)?op_s:op_v,arg1,arg2);
+              return_comp = false;
               _cimg_mp_return(arg1);
             }
 
-            if (is_reserved(arg1)) { // Scalar variable: s += scalar
+            if (is_reserved(arg1) && is_scalar(arg1) && !is_const_vector_slot(arg1)) { // Scalar variable: s += scalar
               _cimg_mp_check_type(arg2,2,1,0);
               add_opcode(op,arg1,arg2);
+              return_comp = false;
               _cimg_mp_return(arg1);
             }
 
@@ -17402,9 +17530,11 @@ namespace cimg_library {
                                         "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                         "in expression '%s'.",
                                         pixel_type(),_cimg_mp_calling_function,s_op,
-                                        is_const_scalar(arg1)?"const ":"",
+                                        is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                                        (*ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                         variable_name._data,s0);
           }
+        }
 
         for (s = ss1; s<se1; ++s)
           if (*s=='?' && level[s - expr._data]==clevel) { // Ternary operator 'cond?expr1:expr2'
@@ -17447,6 +17577,8 @@ namespace cimg_library {
             if (is_const_scalar(arg1) && is_const_scalar(arg2))
               _cimg_mp_const_scalar(mem[arg1] || mem[arg2]);
             if (!arg1) _cimg_mp_scalar1(bool,arg2);
+            if (is_const_scalar(arg2) && mem[arg2] && code._width==p2) _cimg_mp_return(1);
+            if (!arg2 && code._width==p2) _cimg_mp_scalar1(bool,arg1);
             pos = scalar();
             CImg<ulongT>::vector((ulongT)mp_logical_or,pos,arg1,arg2,code._width - p2).move_to(code,p2);
             return_comp = true;
@@ -17465,6 +17597,8 @@ namespace cimg_library {
             if (is_const_scalar(arg1) && is_const_scalar(arg2))
               _cimg_mp_const_scalar(mem[arg1] && mem[arg2]);
             if (is_const_scalar(arg1) && mem[arg1]) _cimg_mp_scalar1(bool,arg2);
+            if (is_const_scalar(arg2) && mem[arg2] && code._width==p2) _cimg_mp_scalar1(bool,arg1);
+            if (!arg2 && code._width==p2) _cimg_mp_return(0);
             pos = scalar();
             CImg<ulongT>::vector((ulongT)mp_logical_and,pos,arg1,arg2,code._width - p2).
               move_to(code,p2);
@@ -17599,8 +17733,7 @@ namespace cimg_library {
             if (code.size()>p3 && is_comp_scalar(arg1)) {
               CImg<ulongT>& pop = code.back();
               op = (mp_func)*pop;
-              if ((is_add?(op==mp_add || op==mp_sub || op==mp_mul || op==mp_div):
-                   (op==mp_sub || op==mp_mul || op==mp_div)) && pop[1]==arg1) {
+              if ((op==mp_add || op==mp_sub || op==mp_mul || op==mp_div) && pop[1]==arg1) {
                 p1 = code.size() - 1;
                 ptr1 = pop.data();
               }
@@ -17616,10 +17749,13 @@ namespace cimg_library {
               if (is_add) {
                 if (arg1==1) _cimg_mp_vector1(increment,arg2);
                 if (arg2==1) _cimg_mp_vector1(increment,arg1);
+                if (arg1==11) _cimg_mp_vector1(decrement,arg2);
+                if (arg2==11) _cimg_mp_vector1(decrement,arg1);
                 _cimg_mp_vector2(add,arg1,arg2);
               } else {
                 if (!arg1) _cimg_mp_vector1(minus,arg2);
                 if (arg2==1) _cimg_mp_vector1(decrement,arg1);
+                if (arg2==11) _cimg_mp_vector1(increment,arg1);
                 _cimg_mp_vector2(sub,arg1,arg2);
               }
             }
@@ -17628,11 +17764,13 @@ namespace cimg_library {
             if (!is_add && !arg1) _cimg_mp_scalar1(minus,arg2);
             if (ptr1 && !can_fuse_left(p3)) ptr1 = 0; // Check that left fusion is still possible
 
-            // Right fusion: Spot cases 'a + (b - c)', 'a +/- (b*c)' and 'a +/- (b/c)'.
+            // Right fusion: Spot cases 'a + (b + c)', 'a + (b - c)', 'a +/- (b*c)' and 'a +/- (b/c)'.
+            // Note: 'a - (b +/- c)' is not fused (no fused opcode would keep the same evaluation order).
             if (!ptr1 && code.size()>p3 && is_comp_scalar(arg2)) {
               CImg<ulongT>& pop = code.back();
               op = (mp_func)*pop;
-              if ((is_add?(op==mp_sub || op==mp_mul || op==mp_div):(op==mp_mul || op==mp_div)) && pop[1]==arg2) {
+              if ((is_add?(op==mp_add || op==mp_sub || op==mp_mul || op==mp_div):(op==mp_mul || op==mp_div)) &&
+                  pop[1]==arg2) {
                 p2 = code.size() - 1;
                 ptr2 = pop.data();
               }
@@ -17645,23 +17783,61 @@ namespace cimg_library {
               if (is_add) {
                 if (op==mp_add) { // Particular case '(a + b) + c'
                   if (is_const_scalar(arg2)) {
-                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(add,arg4,const_scalar(mem[arg2] + mem[arg3]));
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(add,arg3,const_scalar(mem[arg2] + mem[arg4]));
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg2] + mem[arg3];
+                      if (!val) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(add,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2] + mem[arg4];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(add,arg3,const_scalar(val));
+                    }
                   }
                   _cimg_mp_scalar3(add_add,arg3,arg4,arg2);
                 } else if (op==mp_sub) { // Particular case '(a - b) + c'
                   if (is_const_scalar(arg2)) {
-                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(sub,const_scalar(mem[arg2] + mem[arg3]),arg4);
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(add,arg3,const_scalar(mem[arg2] - mem[arg4]));
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg2] + mem[arg3];
+                      if (!val) _cimg_mp_scalar1(minus,arg4);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg4);
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2] - mem[arg4];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(add,arg3,const_scalar(val));
+                    }
                   }
-                  _cimg_mp_scalar3(add_sub,arg2,arg3,arg4);
+                  _cimg_mp_scalar3(sub_add,arg3,arg4,arg2); // '(a - b) + c' evaluated in that order
                 } else if (op==mp_mul) _cimg_mp_scalar3(add_mul,arg2,arg3,arg4); // Particular case '(a*b) + c'
                 _cimg_mp_scalar3(div_add,arg3,arg4,arg2); // Particular case '(a/b) + c'
               } else {
-                if (op==mp_sub) { // Particular case '(a - b) - c'
+                if (op==mp_add) { // Particular case '(a + b) - c'
                   if (is_const_scalar(arg2)) {
-                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(sub,const_scalar(mem[arg3] - mem[arg2]),arg4);
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(sub,arg3,const_scalar(mem[arg2] + mem[arg4]));
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg3] - mem[arg2];
+                      if (!val) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(add,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg4] - mem[arg2];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(add,arg3,const_scalar(val));
+                    }
+                  }
+                  _cimg_mp_scalar3(add_sub,arg3,arg4,arg2);
+                } else if (op==mp_sub) { // Particular case '(a - b) - c'
+                  if (is_const_scalar(arg2)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg3] - mem[arg2];
+                      if (!val) _cimg_mp_scalar1(minus,arg4);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg4);
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2] + mem[arg4];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(sub,arg3,const_scalar(val));
+                    }
                   }
                   _cimg_mp_scalar3(sub_sub,arg3,arg4,arg2);
                 } else if (op==mp_mul) _cimg_mp_scalar3(mul_sub,arg3,arg4,arg2); // Particular case '(a*b) - c'
@@ -17673,25 +17849,78 @@ namespace cimg_library {
               op = (mp_func)*ptr2;
               code.remove(p2);
               if (is_add) {
-                if (op==mp_sub) { // Particular case 'a + (b - c)'
+                if (op==mp_add) { // Particular case 'a + (b + c)'
                   if (is_const_scalar(arg1)) {
-                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(sub,const_scalar(mem[arg1] + mem[arg3]),arg4);
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(add,arg3,const_scalar(mem[arg1] - mem[arg4]));
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1] + mem[arg3];
+                      if (!val) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(add,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1] + mem[arg4];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(add,arg3,const_scalar(val));
+                    }
                   }
-                  _cimg_mp_scalar3(add_sub,arg1,arg3,arg4);
+                  _cimg_mp_scalar3(add_add,arg3,arg4,arg1); // '(b + c) + a', same result as 'a + (b + c)'
+                } else if (op==mp_sub) { // Particular case 'a + (b - c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1] + mem[arg3];
+                      if (!val) _cimg_mp_scalar1(minus,arg4);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg4);
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1] - mem[arg4];
+                      if (!val) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(add,arg3,const_scalar(val));
+                    }
+                  }
+                  _cimg_mp_scalar3(sub_add,arg3,arg4,arg1); // '(b - c) + a', same result as 'a + (b - c)'
                 } else if (op==mp_mul) _cimg_mp_scalar3(add_mul,arg1,arg3,arg4); // Particular case 'a + (b*c)'
                 _cimg_mp_scalar3(div_add,arg3,arg4,arg1); // Particular case 'a + (b/c)'
               } else {
-                if (op==mp_mul) _cimg_mp_scalar3(sub_mul,arg1,arg3,arg4); // Particular case 'a - (b*c)'
+                if (op==mp_add) { // Particular case 'a - (b + c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1] - mem[arg3];
+                      if (!val) _cimg_mp_scalar1(minus,arg4);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg4);
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1] - mem[arg4];
+                      if (!val) _cimg_mp_scalar1(minus,arg3);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg3);
+                    }
+                  }
+                  _cimg_mp_scalar3(sub_sub,arg1,arg3,arg4);
+                } else if (op==mp_sub) { // Particular case 'a - (b - c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1] - mem[arg3];
+                      if (!val) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(add,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1] + mem[arg4];
+                      if (!val) _cimg_mp_scalar1(minus,arg3);
+                      _cimg_mp_scalar2(sub,const_scalar(val),arg3);
+                    }
+                  }
+                  _cimg_mp_scalar3(add_sub,arg1,arg4,arg3);
+                } else if (op==mp_mul) _cimg_mp_scalar3(sub_mul,arg1,arg3,arg4); // Particular case 'a - (b*c)'
                 _cimg_mp_scalar3(sub_div,arg1,arg3,arg4); // Particular case 'a - (b/c)'
               }
             }
             if (is_add) {
               if (arg2==1) _cimg_mp_scalar1(increment,arg1);
               if (arg1==1) _cimg_mp_scalar1(increment,arg2);
+              if (arg2==11) _cimg_mp_scalar1(decrement,arg1);
+              if (arg1==11) _cimg_mp_scalar1(decrement,arg2);
               _cimg_mp_scalar2(add,arg1,arg2);
             } else {
               if (arg2==1) _cimg_mp_scalar1(decrement,arg1);
+              if (arg2==11) _cimg_mp_scalar1(increment,arg1);
               _cimg_mp_scalar2(sub,arg1,arg2);
             }
           }
@@ -17780,6 +18009,8 @@ namespace cimg_library {
               // Check for trivial particular cases.
               if (arg2==1) _cimg_mp_same(arg1);
               if (arg1==1) _cimg_mp_same(arg2);
+              if (is_vector(arg1) && arg2==11) _cimg_mp_vector1(minus,arg1);
+              if (is_vector(arg2) && arg1==11) _cimg_mp_vector1(minus,arg2);
               if (is_vector(arg1) || is_vector(arg2)) _cimg_mp_vector2(mul,arg1,arg2);
               if (is_const_scalar(arg1) && is_const_scalar(arg2)) _cimg_mp_const_scalar(mem[arg1]*mem[arg2]);
               if (!arg1 || !arg2) _cimg_mp_return(0);
@@ -17789,7 +18020,7 @@ namespace cimg_library {
               if (!ptr1 && code.size()>p3 && is_comp_scalar(arg2)) {
                 CImg<ulongT>& pop = code.back();
                 op = (mp_func)*pop;
-                if (op==mp_div && pop[1]==arg2) {
+                if ((op==mp_mul || op==mp_div) && pop[1]==arg2) {
                   p2 = code.size() - 1;
                   ptr2 = pop.data();
                 }
@@ -17801,33 +18032,65 @@ namespace cimg_library {
                 code.remove(p1);
                 if (op==mp_mul) { // Particular case '(a*b)*c'
                   if (is_const_scalar(arg2)) {
-                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(mul,arg4,const_scalar(mem[arg2]*mem[arg3]));
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(mul,arg3,const_scalar(mem[arg2]*mem[arg4]));
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg2]*mem[arg3];
+                      if (val==1) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(mul,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2]*mem[arg4];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(mul,arg3,const_scalar(val));
+                    }
                   }
                   _cimg_mp_scalar3(mul_mul,arg3,arg4,arg2);
                 } else { // Particular case '(a/b)*c'
                   if (is_const_scalar(arg2)) {
                     if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg3]*mem[arg2]),arg4);
-                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(mul,arg3,const_scalar(mem[arg2]/mem[arg4]));
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2]/mem[arg4];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(mul,arg3,const_scalar(val));
+                    }
                   }
                   _cimg_mp_scalar3(mul_div,arg2,arg3,arg4);
                 }
               }
-              if (p2<code.size() && code[p2].data()==ptr2 && *ptr2==(ulongT)mp_div &&
-                  ptr2[1]==(ulongT)arg2) { // Right fusion: Particular case 'a*(b/c)'
+              if (p2<code.size() && code[p2].data()==ptr2 && ptr2[1]==(ulongT)arg2) { // Right fusion
                 arg3 = (unsigned int)ptr2[2]; arg4 = (unsigned int)ptr2[3];
+                op = (mp_func)*ptr2;
                 code.remove(p2);
-                if (is_const_scalar(arg1)) {
-                  if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg1]*mem[arg3]),arg4);
-                  if (is_const_scalar(arg4)) _cimg_mp_scalar2(mul,arg3,const_scalar(mem[arg1]/mem[arg4]));
+                if (op==mp_mul) { // Particular case 'a*(b*c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1]*mem[arg3];
+                      if (val==1) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(mul,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1]*mem[arg4];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(mul,arg3,const_scalar(val));
+                    }
+                  }
+                  _cimg_mp_scalar3(mul_mul,arg1,arg3,arg4);
+                } else { // Particular case 'a*(b/c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg1]*mem[arg3]),arg4);
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg1]/mem[arg4];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(mul,arg3,const_scalar(val));
+                    }
+                  }
+                  _cimg_mp_scalar3(mul_div,arg1,arg3,arg4);
                 }
-                _cimg_mp_scalar3(mul_div,arg1,arg3,arg4);
               }
               _cimg_mp_scalar2(mul,arg1,arg2);
             } else if (*s=='/') { // Division ('/')
               _cimg_mp_op("Operator '/'");
-              p1 = ~0U;
-              const ulongT *ptr1 = 0;
+              p1 = p2 = ~0U;
+              const ulongT *ptr1 = 0, *ptr2 = 0;
               p3 = code.size();
               arg1 = compile(ss,s,depth1,0,block_flags);
 
@@ -17835,7 +18098,7 @@ namespace cimg_library {
               if (code.size()>p3 && is_comp_scalar(arg1)) {
                 CImg<ulongT>& pop = code.back();
                 op = (mp_func)*pop;
-                if (op==mp_div && pop[1]==arg1) {
+                if ((op==mp_mul || op==mp_div) && pop[1]==arg1) {
                   p1 = code.size() - 1;
                   ptr1 = pop.data();
                 }
@@ -17846,22 +18109,92 @@ namespace cimg_library {
 
               // Check for trivial particular cases.
               if (arg2==1) _cimg_mp_same(arg1);
-              if (is_vector(arg1) || is_vector(arg2)) _cimg_mp_vector2(div,arg1,arg2);
               if (is_const_scalar(arg1) && is_const_scalar(arg2))
                 _cimg_mp_const_scalar(mem[arg1]/mem[arg2]);
+              if (arg2==11) {
+                if (is_vector(arg1)) _cimg_mp_vector1(minus,arg1);
+                _cimg_mp_scalar1(minus,arg1);
+              }
+              unsigned int inv_arg2 = ~0U;
+              if (is_const_scalar(arg2)) {
+                int exp = 0;
+                val = mem[arg2];
+                if (val && cimg::type<double>::is_finite(val) &&
+                    cimg::abs(std::frexp(val,&exp))==0.5 && exp>=-1000 && exp<=1000)
+                  inv_arg2 = const_scalar(1/val);
+              }
+              if (is_vector(arg1) || is_vector(arg2)) {
+                if (inv_arg2!=~0U) _cimg_mp_vector2(mul,arg1,inv_arg2);
+                _cimg_mp_vector2(div,arg1,arg2);
+              }
               if (!arg1) _cimg_mp_return(0);
               if (ptr1 && !can_fuse_left(p3)) ptr1 = 0; // Check that left fusion is still possible
 
-              if (ptr1 && p1<code.size() && code[p1].data()==ptr1 && *ptr1==(ulongT)mp_div &&
-                  ptr1[1]==(ulongT)arg1) { // Left fusion: Particular case '(a/b)/c'
-                arg3 = (unsigned int)ptr1[2]; arg4 = (unsigned int)ptr1[3];
-                code.remove(p1);
-                if (is_const_scalar(arg2)) {
-                  if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg3]/mem[arg2]),arg4);
-                  if (is_const_scalar(arg4)) _cimg_mp_scalar2(div,arg3,const_scalar(mem[arg2]*mem[arg4]));
+              // Right fusion: Spot cases 'a/(b*c)' and 'a/(b/c)'.
+              if (!ptr1 && code.size()>p3 && is_comp_scalar(arg2)) {
+                CImg<ulongT>& pop = code.back();
+                op = (mp_func)*pop;
+                if ((op==mp_mul || op==mp_div) && pop[1]==arg2) {
+                  p2 = code.size() - 1;
+                  ptr2 = pop.data();
                 }
-                _cimg_mp_scalar3(div_div,arg3,arg4,arg2);
               }
+
+              if (ptr1 && p1<code.size() && code[p1].data()==ptr1 && ptr1[1]==(ulongT)arg1) { // Left fusion
+                arg3 = (unsigned int)ptr1[2]; arg4 = (unsigned int)ptr1[3];
+                op = (mp_func)*ptr1;
+                code.remove(p1);
+                if (op==mp_mul) { // Particular case '(a*b)/c'
+                  if (is_const_scalar(arg2)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg3]/mem[arg2];
+                      if (val==1) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(mul,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg4]/mem[arg2];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(mul,arg3,const_scalar(val));
+                    }
+                  }
+                  if (inv_arg2!=~0U) _cimg_mp_scalar3(mul_mul,arg3,arg4,inv_arg2);
+                  _cimg_mp_scalar3(mul_div,arg3,arg4,arg2);
+                } else { // Particular case '(a/b)/c'
+                  if (is_const_scalar(arg2)) {
+                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg3]/mem[arg2]),arg4);
+                    if (is_const_scalar(arg4)) {
+                      val = mem[arg2]*mem[arg4];
+                      if (val==1) _cimg_mp_same(arg3);
+                      _cimg_mp_scalar2(div,arg3,const_scalar(val));
+                    }
+                  }
+                  if (inv_arg2!=~0U) _cimg_mp_scalar3(mul_div,inv_arg2,arg3,arg4);
+                  _cimg_mp_scalar3(div_div,arg3,arg4,arg2);
+                }
+              }
+              if (p2<code.size() && code[p2].data()==ptr2 && ptr2[1]==(ulongT)arg2) { // Right fusion
+                arg3 = (unsigned int)ptr2[2]; arg4 = (unsigned int)ptr2[3];
+                op = (mp_func)*ptr2;
+                code.remove(p2);
+                if (op==mp_mul) { // Particular case 'a/(b*c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) _cimg_mp_scalar2(div,const_scalar(mem[arg1]/mem[arg3]),arg4);
+                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(div,const_scalar(mem[arg1]/mem[arg4]),arg3);
+                  }
+                  _cimg_mp_scalar3(div_div,arg1,arg3,arg4);
+                } else { // Particular case 'a/(b/c)'
+                  if (is_const_scalar(arg1)) {
+                    if (is_const_scalar(arg3)) {
+                      val = mem[arg1]/mem[arg3];
+                      if (val==1) _cimg_mp_same(arg4);
+                      _cimg_mp_scalar2(mul,arg4,const_scalar(val));
+                    }
+                    if (is_const_scalar(arg4)) _cimg_mp_scalar2(div,const_scalar(mem[arg1]*mem[arg4]),arg3);
+                  }
+                  _cimg_mp_scalar3(mul_div,arg1,arg4,arg3);
+                }
+              }
+              if (inv_arg2!=~0U) _cimg_mp_scalar2(mul,arg1,inv_arg2);
               _cimg_mp_scalar2(div,arg1,arg2);
             } else if (*s=='%' && *ns!='^' && *ps!='$') { // Modulo ('%')
               _cimg_mp_op("Operator '%'");
@@ -17942,6 +18275,12 @@ namespace cimg_library {
             if (arg2==1) _cimg_mp_same(arg1);
             if (is_vector(arg1) || is_vector(arg2)) {
               if (is_vector(arg1) && is_scalar(arg2)) {
+                if (!arg2) {
+                  pos = is_comp_vector(arg1)?arg1:((return_comp = true), vector(size(arg1)));
+                  return_comp = true;
+                  add_opcode(mp_vector_init,pos,size(arg1),1,1,0);
+                  _cimg_mp_return(pos);
+                }
                 if (arg2==2) { _cimg_mp_vector1(sqr,arg1); }
                 if (arg2==11) _cimg_mp_return(vector2(mp_vector_div_sv,size(arg1),1,arg1));
                 if (is_const_scalar(arg2) && mem[arg2]==0.5) { _cimg_mp_vector1(sqrt,arg1); }
@@ -17949,6 +18288,7 @@ namespace cimg_library {
               _cimg_mp_vector2(pow,arg1,arg2);
             }
             if (is_const_scalar(arg1) && is_const_scalar(arg2)) _cimg_mp_const_scalar(std::pow(mem[arg1],mem[arg2]));
+            if (arg1==1) _cimg_mp_return(1);
             switch (arg2) {
             case 0 : _cimg_mp_return(1);
             case 2 : _cimg_mp_scalar1(sqr,arg1);
@@ -18000,7 +18340,7 @@ namespace cimg_library {
 
           pos = is_sth?arg1:copy(arg1); // Determine return index, depending on pre/post action
 
-          if (*ref==1) { // Vector value (scalar): V[k]++
+          if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): V[k]++
             arg3 = ref[1]; // Vector slot
             arg4 = ref[2]; // Index
             if (is_sth && p_ref) std::memcpy(p_ref,ref,ref._width*sizeof(unsigned int));
@@ -18062,13 +18402,15 @@ namespace cimg_library {
             _cimg_mp_return(pos);
           }
 
-          if (is_vector(arg1)) { // Vector variable: V++
+          if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: V++
             _cimg_mp_self_vector1(op==mp_self_increment?mp_self_vector_increment:mp_self_vector_decrement,arg1);
+            if (is_sth) return_comp = false;
             _cimg_mp_return(pos);
           }
 
-          if (is_reserved(arg1)) { // Scalar variable: s++
+          if (is_reserved(arg1) && is_scalar(arg1) && !is_const_vector_slot(arg1)) { // Scalar variable: s++
             add_opcode(op,arg1);
+            if (is_sth) return_comp = false;
             _cimg_mp_return(pos);
           }
 
@@ -18082,7 +18424,8 @@ namespace cimg_library {
                                       "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                       "in expression '%s'.",
                                       pixel_type(),_cimg_mp_calling_function,s_op,
-                                      is_const_scalar(arg1)?"const ":"",
+                                      is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                                      (*ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                       variable_name._data,s0);
         }
 
@@ -18093,11 +18436,9 @@ namespace cimg_library {
           // Find opening bracket for the offset.
           s0 = se1; while (s0>ss && (*s0!='[' || level[s0 - expr._data]!=clevel)) --s0;
           if (s0>ss && cimg::is_blank(*(s0 - 1))) {
-            _cimg_mp_strerr;
-            throw CImgArgumentException("[" cimg_appname "_math_parser] "
-                                        "CImg<%s>::%s: %s: Unexpected blank character before '[', "
-                                        "in expression '%s'.",
-                                        pixel_type(),_cimg_mp_calling_function,s_op,s0);
+            s1 = s0; do { --s1; } while (s1>ss && cimg::is_blank(*s1));
+            cimg::swap(*s0,*++s1);
+            s0 = s1;
           }
           is_sth = s0>ss && *(s0 - 1)==']'; // Particular case s.a. '..[..][..]' ?
           is_relative = *ss=='j' || *ss=='J';
@@ -18105,13 +18446,15 @@ namespace cimg_library {
           if (!is_sth && (*ss=='I' || *ss=='J') && *ss1=='[' &&
               (reserved_label[(int)*ss]==~0U ||
                !is_vector(reserved_label[(int)*ss]))) { // Image value as a vector
-            if (*ss2=='#') { // Index specified
-              s0 = next_arg(ss3,se1,clevel1);
-              p1 = compile(ss3,s0++,depth1,0,block_flags);
+            s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+            if (*s0=='#') { // Index specified
+              s1 = next_arg(++s0,se1,clevel1);
+              p1 = compile(s0,s1++,depth1,0,block_flags);
               _cimg_mp_check_const_index(p1);
-              _cimg_mp_check_notnan_index(p1,ss3);
+              _cimg_mp_check_notnan_index(p1,s0);
               _cimg_mp_check_list();
-            } else { p1 = ~0U; s0 = ss2; }
+              s0 = s1;
+            } else p1 = ~0U;
             s1 = next_arg(s0,se1,clevel1);
             p2 = 1 + (p1!=~0U);
             arg1 = compile(s0,s1,depth1,0,block_flags); // Offset
@@ -18154,14 +18497,22 @@ namespace cimg_library {
           if (!is_sth && (*ss=='i' || *ss=='j') && *ss1=='[' &&
               (reserved_label[(int)*ss]==~0U ||
                !is_vector(reserved_label[(int)*ss]))) { // Image value as a scalar
-            if (*ss2=='#') { // Index specified
-              s0 = next_arg(ss3,se1,clevel1);
-              p1 = compile(ss3,s0++,depth1,0,block_flags);
-              _cimg_mp_check_notnan_index(p1,ss3);
-            } else { p1 = ~0U; s0 = ss2; }
+            s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+            if (*s0=='#') { // Index specified
+              s1 = next_arg(++s0,se1,clevel1);
+              p1 = compile(s0,s1++,depth1,0,block_flags);
+              _cimg_mp_check_notnan_index(p1,s0);
+              s0 = s1;
+            } else p1 = ~0U;
             s1 = next_arg(s0,se1,clevel1);
+            p2 = 1 + (p1!=~0U);
             arg1 = compile(s0,s1,depth1,0,block_flags); // Offset
-            arg2 = s1<se1?compile(++s1,se1,depth1,0,block_flags):~0U; // Boundary
+            _cimg_mp_check_type(arg1,p2,1,0);
+            arg2 = ~0U;
+            if (s1<se1) {
+              arg2 = compile(++s1,se1,depth1,0,block_flags); // Boundary
+              _cimg_mp_check_type(arg2,p2 + 1,1,0);
+            }
             if (p_ref && arg2==~0U) {
               *p_ref = 2;
               p_ref[1] = p1;
@@ -18252,18 +18603,21 @@ namespace cimg_library {
 
           // I/J(_#ind,_x,_y,_z,_interpolation,_boundary_conditions).
           if ((*ss=='I' || *ss=='J') && *ss1=='(') { // Image value as scalar
-            if (*ss2=='#') { // Index specified
-              s0 = next_arg(ss3,se1,clevel1);
-              p1 = compile(ss3,s0++,depth1,0,block_flags);
+            s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+            if (*s0=='#') { // Index specified
+              s1 = next_arg(++s0,se1,clevel1);
+              p1 = compile(s0,s1++,depth1,0,block_flags);
               _cimg_mp_check_const_index(p1);
-              _cimg_mp_check_notnan_index(p1,ss3);
+              _cimg_mp_check_notnan_index(p1,s0);
               _cimg_mp_check_list();
-            } else { p1 = ~0U; s0 = ss2; }
+              s0 = s1;
+            } else p1 = ~0U;
             arg1 = is_relative?0U:(unsigned int)_cimg_mp_slot_x;
             arg2 = is_relative?0U:(unsigned int)_cimg_mp_slot_y;
             arg3 = is_relative?0U:(unsigned int)_cimg_mp_slot_z;
             arg4 = arg5 = ~0U;
             if (s0<se1) {
+              p3 = 1 + (p1!=~0U);
               s1 = next_arg(s0,se1,clevel1);
               arg1 = compile(s0,s1,depth1,0,block_flags);
               if (is_vector(arg1)) { // Coordinates specified as a vector
@@ -18276,18 +18630,28 @@ namespace cimg_library {
                 if (s1<se1) {
                   s2 = next_arg(++s1,se1,clevel1);
                   arg4 = compile(s1,s2,depth1,0,block_flags);
-                  arg5 = s2<se1?compile(++s2,se1,depth1,0,block_flags):~0U;
+                  _cimg_mp_check_type(arg4,p3 + 1,1,0);
+                  if (s2<se1) {
+                    arg5 = compile(++s2,se1,depth1,0,block_flags);
+                    _cimg_mp_check_type(arg5,p3 + 2,1,0);
+                  }
                 }
               } else if (s1<se1) {
                 s2 = next_arg(++s1,se1,clevel1);
                 arg2 = compile(s1,s2,depth1,0,block_flags);
+                _cimg_mp_check_type(arg2,p3 + 1,1,0);
                 if (s2<se1) {
                   s3 = next_arg(++s2,se1,clevel1);
                   arg3 = compile(s2,s3,depth1,0,block_flags);
+                  _cimg_mp_check_type(arg3,p3 + 2,1,0);
                   if (s3<se1) {
                     s2 = next_arg(++s3,se1,clevel1);
                     arg4 = compile(s3,s2,depth1,0,block_flags);
-                    arg5 = s2<se1?compile(++s2,se1,depth1,0,block_flags):~0U;
+                    _cimg_mp_check_type(arg4,p3 + 3,1,0);
+                    if (s2<se1) {
+                      arg5 = compile(++s2,se1,depth1,0,block_flags);
+                      _cimg_mp_check_type(arg5,p3 + 4,1,0);
+                    }
                   }
                 }
               }
@@ -18363,17 +18727,20 @@ namespace cimg_library {
 
           // i/j(_#ind,_x,_y,_z,_c,_interpolation,_boundary_conditions).
           if ((*ss=='i' || *ss=='j') && *ss1=='(') { // Image value as scalar
-            if (*ss2=='#') { // Index specified
-              s0 = next_arg(ss3,se1,clevel1);
-              p1 = compile(ss3,s0++,depth1,0,block_flags);
-              _cimg_mp_check_notnan_index(p1,ss3);
-            } else { p1 = ~0U; s0 = ss2; }
+            s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+            if (*s0=='#') { // Index specified
+              s1 = next_arg(++s0,se1,clevel1);
+              p1 = compile(s0,s1++,depth1,0,block_flags);
+              _cimg_mp_check_notnan_index(p1,s0);
+              s0 = s1;
+            } else p1 = ~0U;
             arg1 = is_relative?0U:(unsigned int)_cimg_mp_slot_x;
             arg2 = is_relative?0U:(unsigned int)_cimg_mp_slot_y;
             arg3 = is_relative?0U:(unsigned int)_cimg_mp_slot_z;
             arg4 = is_relative?0U:(unsigned int)_cimg_mp_slot_c;
             arg5 = arg6 = ~0U;
             if (s0<se1) {
+              p3 = 1 + (p1!=~0U);
               s1 = next_arg(s0,se1,clevel1);
               arg1 = compile(s0,s1,depth1,0,block_flags);
               if (is_vector(arg1)) { // Coordinates specified as a vector
@@ -18389,21 +18756,32 @@ namespace cimg_library {
                 if (s1<se1) {
                   s2 = next_arg(++s1,se1,clevel1);
                   arg5 = compile(s1,s2,depth1,0,block_flags);
-                  arg6 = s2<se1?compile(++s2,se1,depth1,0,block_flags):~0U;
+                  _cimg_mp_check_type(arg5,p3 + 1,1,0);
+                  if (s2<se1) {
+                    arg6 = compile(++s2,se1,depth1,0,block_flags);
+                    _cimg_mp_check_type(arg6,p3 + 2,1,0);
+                  }
                 }
               } else if (s1<se1) {
                 s2 = next_arg(++s1,se1,clevel1);
                 arg2 = compile(s1,s2,depth1,0,block_flags);
+                _cimg_mp_check_type(arg2,p3 + 1,1,0);
                 if (s2<se1) {
                   s3 = next_arg(++s2,se1,clevel1);
                   arg3 = compile(s2,s3,depth1,0,block_flags);
+                  _cimg_mp_check_type(arg3,p3 + 2,1,0);
                   if (s3<se1) {
                     s2 = next_arg(++s3,se1,clevel1);
                     arg4 = compile(s3,s2,depth1,0,block_flags);
+                    _cimg_mp_check_type(arg4,p3 + 3,1,0);
                     if (s2<se1) {
                       s3 = next_arg(++s2,se1,clevel1);
                       arg5 = compile(s2,s3,depth1,0,block_flags);
-                      arg6 = s3<se1?compile(++s3,se1,depth1,0,block_flags):~0U;
+                      _cimg_mp_check_type(arg5,p3 + 4,1,0);
+                      if (s3<se1) {
+                        arg6 = compile(++s3,se1,depth1,0,block_flags);
+                        _cimg_mp_check_type(arg6,p3 + 5,1,0);
+                      }
                     }
                   }
                 }
@@ -18497,9 +18875,16 @@ namespace cimg_library {
                   (is_comp_scalar(arg1) || is_comp_vector(arg1))) { // Spot 'abs(maxabs())' and 'abs(minabs())' cases
                 CImg<ulongT> &pop = code.back();
                 op = (mp_func)*pop;
-                if (pop[1]==arg1) {
-                  if (op==mp_maxabs) { pop[0] = (ulongT)mp_absmaxabs; _cimg_mp_return(pop[1]); }
-                  else if (op==mp_minabs) { pop[0] = (ulongT)mp_absminabs; _cimg_mp_return(pop[1]); }
+                if (pop[1]==arg1 && (op==mp_maxabs || op==mp_minabs)) {
+                  is_sth = true;
+                  const unsigned int arg1_end = arg1 + size(arg1);
+                  for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                    for (unsigned int k = 1; k<code[i].size(); ++k)
+                      if (code[i][k]>=arg1 && code[i][k]<=arg1_end) { is_sth = false; break; }
+                  if (is_sth) {
+                    pop[0] = (ulongT)(op==mp_maxabs?mp_absmaxabs:mp_absminabs);
+                    _cimg_mp_return(pop[1]);
+                  }
                 }
               }
               if (is_vector(arg1)) _cimg_mp_vector1(abs,arg1);
@@ -18584,13 +18969,17 @@ namespace cimg_library {
               opcode[2] = opcode._height - 4;
               if (is_const_scalar(arg1)) {
                 const longT i = _mp_nth_index(mem[arg1],*ss3!='0',p3 - 2);
-                if (i>=0) _cimg_mp_return(opcode[5 + i]);
+                if (i>=0) {
+                  pos = (unsigned int)opcode[5 + i];
+                  return_comp = is_comp_scalar(pos) || is_comp_vector(pos);
+                  _cimg_mp_return(pos);
+                }
                 if (p2) { // Out-of-bounds : zeros (vector) ou 0 (scalar)
                   pos = vector(p2);
-                  std::memset(&mem[pos] + 1,0,p2*sizeof(double));
+                  add_opcode(mp_vector_init,pos,p2,1,0,0);
                   return_comp = true;
                   _cimg_mp_return(pos);
-                } else _cimg_mp_return(0);
+                } else { return_comp = false; _cimg_mp_return(0); }
               }
               pos = opcode[1] = p2?vector(p2):scalar();
               opcode.move_to(code);
@@ -18649,7 +19038,12 @@ namespace cimg_library {
               s1 = ss6; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_begin) code.swap(code_begin);
-                arg1 = compile(s1,se1,depth1,p_ref,2);
+                try {
+                  arg1 = compile(s1,se1,depth1,p_ref,block_flags | 2);
+                } catch (...) {
+                  if (!is_inside_begin) code.swap(code_begin);
+                  throw;
+                }
                 if (!is_inside_begin) code.swap(code_begin);
                 _cimg_mp_return(arg1);
               } else _cimg_mp_return_nan();
@@ -18660,7 +19054,12 @@ namespace cimg_library {
               s1 = ss8; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_begin_t) code.swap(code_begin_t);
-                arg1 = compile(s1,se1,depth1,p_ref,4);
+                try {
+                  arg1 = compile(s1,se1,depth1,p_ref,block_flags | 4);
+                } catch (...) {
+                  if (!is_inside_begin_t) code.swap(code_begin_t);
+                  throw;
+                }
                 if (!is_inside_begin_t) code.swap(code_begin_t);
                 _cimg_mp_return(arg1);
               } else _cimg_mp_return_nan();
@@ -18693,13 +19092,15 @@ namespace cimg_library {
           case 'c' :
             if (!std::strncmp(ss,"c2o(",4)) { // Coordinates to offset
               _cimg_mp_op("Function 'c2o()'");
-              if (*ss4=='#') { // Index specified
-                s0 = next_arg(ss5,se1,clevel1);
-                p1 = compile(ss5,s0++,depth1,0,block_flags);
+              s0 = ss4; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
                 p3 = 1;
-                _cimg_mp_check_notnan_index(p1,ss5);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { p1 = ~0U; s0 = ss4; p3 = 0; }
+                s0 = s1;
+              } else { p1 = ~0U; p3 = 0; }
               s1 = next_arg(s0,se1,clevel1);
               pos = compile(s0,s1,depth1,0,block_flags);
               p2 = size(pos);
@@ -18745,7 +19146,10 @@ namespace cimg_library {
               _cimg_mp_op("Function 'cabs()'");
               arg1 = compile(ss5,se1,depth1,0,block_flags);
               _cimg_mp_check_type(arg1,0,3,2);
-              if (is_scalar(arg1)) _cimg_mp_scalar2(complex_abs,arg1,0);
+              if (is_scalar(arg1)) {
+                if (is_const_scalar(arg1)) _cimg_mp_const_scalar(cimg::abs(mem[arg1]));
+                _cimg_mp_scalar2(complex_abs,arg1,0);
+              }
               _cimg_mp_scalar2(complex_abs,arg1 + 1,arg1 + 2);
             }
 
@@ -18753,7 +19157,10 @@ namespace cimg_library {
               _cimg_mp_op("Function 'carg()'");
               arg1 = compile(ss5,se1,depth1,0,block_flags);
               _cimg_mp_check_type(arg1,0,3,2);
-              if (is_scalar(arg1)) _cimg_mp_scalar2(atan2,0,arg1);
+              if (is_scalar(arg1)) {
+                if (is_const_scalar(arg1)) _cimg_mp_const_scalar(std::atan2(0.,mem[arg1]));
+                _cimg_mp_scalar2(atan2,0,arg1);
+              }
               _cimg_mp_scalar2(atan2,arg1 + 2,arg1 + 1);
             }
 
@@ -18825,11 +19232,12 @@ namespace cimg_library {
 
             if (*ss1=='m' && *ss2=='(') { // Image c-coordinate of minimum value
               _cimg_mp_op("Function 'cm()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_cm,pos,p1);
               return_comp = true;
@@ -18838,11 +19246,12 @@ namespace cimg_library {
 
             if (*ss1=='M' && *ss2=='(') { // Image c-coordinate of maximum value
               _cimg_mp_op("Function 'cM()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_cM,pos,p1);
               return_comp = true;
@@ -18935,7 +19344,7 @@ namespace cimg_library {
                 ysize = opcode[28]==~0U?(hI - 1)/ystride + 1:(unsigned int)mem[opcode[28]],
                 zsize = opcode[29]==~0U?(dI - 1)/zstride + 1:(unsigned int)mem[opcode[29]];
 
-              if (wI*hI*dI*sI!=size(opcode[2])) {
+              if ((double)wI*hI*dI*sI!=size(opcode[2])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Specified input size (%ux%ux%ux%u = %u) does "
@@ -18944,7 +19353,7 @@ namespace cimg_library {
                                             wI,hI,dI,sI,wI*hI*dI*sI,size(opcode[2]),
                                             s0);
               }
-              if (wK*hK*dK*sK!=size(opcode[7])) {
+              if ((double)wK*hK*dK*sK!=size(opcode[7])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Specified kernel size (%ux%ux%ux%u = %u) does "
@@ -18956,7 +19365,7 @@ namespace cimg_library {
               arg2 = !channel_mode?sI*sK:channel_mode==1?std::max(sI,sK):
                 channel_mode==2?std::max(sI,sK)/std::min(sI,sK):1U;
 
-              opcode[1] = pos = vector(xsize*ysize*zsize*arg2);
+              opcode[1] = pos = vector(check_size(xsize,ysize,zsize,arg2));
               opcode[3] = (ulongT)wI;
               opcode[4] = (ulongT)hI;
               opcode[5] = (ulongT)dI;
@@ -19076,14 +19485,16 @@ namespace cimg_library {
               _cimg_mp_op("Function 'crop()'");
               is_sth = false; // is image crop ?
               arg1 = 0;
-              if (*ss5=='#') { // Index specified
-                s0 = next_arg(ss6,se1,clevel1);
-                p1 = compile(ss6,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 pos = 2;
                 is_sth = true;
-              } else { p1 = ~0U; s0 = ss5; pos = 1; }
+                s0 = s1;
+              } else { p1 = ~0U; pos = 1; }
               if (s0<se1) for (s = s0; s<se; ++s, ++pos) {
                   ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                  (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
@@ -19177,7 +19588,7 @@ namespace cimg_library {
                   if (opcode[7]==(ulongT)~0U) opcode[7] = (ulongT)img._spectrum;
                 }
 
-                pos = vector((unsigned int)(opcode[4]*opcode[5]*opcode[6]*opcode[7]));
+                pos = vector(check_size(opcode[4],opcode[5],opcode[6],opcode[7]));
                 add_opcode(mp_image_crop,
                            pos,p1, // 1-2: res,#ind
                            *opcode,opcode[1],opcode[2],opcode[3], // 3-6: x,y,z,c
@@ -19247,7 +19658,7 @@ namespace cimg_library {
                 arg3 = (unsigned int)opcode[2];
                 arg4 = (unsigned int)opcode[3];
                 arg5 = (unsigned int)opcode[4];
-                if (arg2*arg3*arg4*arg5!=p1) {
+                if ((double)arg2*arg3*arg4*arg5!=p1) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
@@ -19273,7 +19684,7 @@ namespace cimg_library {
                 } else opcode[12] = opcode[4];
                 _cimg_mp_check_type((unsigned int)opcode[13],arg1 + 4,1,0);
 
-                pos = vector((unsigned int)(opcode[9]*opcode[10]*opcode[11]*opcode[12]));
+                pos = vector(check_size(opcode[9],opcode[10],opcode[11],opcode[12]));
                 add_opcode(mp_vector_crop_ext,
                            pos,*opcode, // 1-2: res,S
                            opcode[1],opcode[2],opcode[3],opcode[4], // 3-6: w,h,d,s
@@ -19425,11 +19836,12 @@ namespace cimg_library {
           case 'd' :
             if (*ss1=='(') { // Image depth
               _cimg_mp_op("Function 'd()'");
-              if (*ss2=='#') { // Index specified
-                p1 = compile(ss3,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss3);
+              s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss2!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_depth,p1);
             }
 
@@ -19441,6 +19853,7 @@ namespace cimg_library {
               _cimg_mp_op(is_pop_heap?"Function 'da_pop_heap()":
                           is_pop?"Function 'da_pop()'":"Function 'da_back()'");
               s0 = ss + (is_pop_heap?12:is_pop?7:8);
+              while (s0<se1 && cimg::is_blank(*s0)) ++s0;
               if (*s0=='#') { // Index specified
                 s1 = next_arg(++s0,se1,clevel1);
                 p1 = compile(s0,s1++,depth1,0,block_flags);
@@ -19460,6 +19873,7 @@ namespace cimg_library {
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'da_freeze()'");
               s0 = ss + 10;
+              while (s0<se1 && cimg::is_blank(*s0)) ++s0;
               if (*s0=='#') { // Index specified
                 s1 = next_arg(++s0,se1,clevel1);
                 p1 = compile(s0,s1++,depth1,0,block_flags);
@@ -19486,6 +19900,7 @@ namespace cimg_library {
                           is_push?(is_n?"Function 'da_push_n()'":"Function 'da_push()'"):
                           (is_n?"Function 'da_insert_n()'":"Function 'da_insert()'"));
               s0 = ss + (is_push_heap?13:is_push?8:10) + (is_n?2:0);
+              while (s0<se1 && cimg::is_blank(*s0)) ++s0;
               if (*s0=='#') { // Index specified
                 s1 = next_arg(++s0,se1,clevel1);
                 p1 = compile(s0,s1++,depth1,0,block_flags);
@@ -19529,11 +19944,13 @@ namespace cimg_library {
             if (!std::strncmp(ss,"da_remove(",10)) { // Remove element(s) in a dynamic array
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'da_remove()'");
-              if (ss[10]=='#') { // Index specified
-                s0 = next_arg(ss + 11,se1,clevel1);
-                p1 = compile(ss + 11,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss + 11);
-              } else { p1 = 11; s0 = ss + 10; } // Default: #-1
+              s0 = ss + 10; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
+                s0 = s1;
+              } else p1 = 11; // Default: #-1
               _cimg_mp_check_list();
 
               arg1 = arg2 = ~0U;
@@ -19549,11 +19966,13 @@ namespace cimg_library {
             if (!std::strncmp(ss,"da_size(",8)) { // Size of a dynamic array
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'da_size()'");
-              if (ss[8]=='#') { // Index specified
-                s0 = next_arg(ss + 9,se1,clevel1);
-                p1 = compile(ss + 9,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss + 9);
-              } else { p1 = 11; s0 = ss + 8; } // Default: #-1
+              s0 = ss + 8; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
+                s0 = s1;
+              } else p1 = 11; // Default: #-1
               _cimg_mp_check_list();
               _cimg_mp_scalar1(da_size,p1);
             }
@@ -19618,7 +20037,7 @@ namespace cimg_library {
               }
               (l_opcode>'y').move_to(opcode);
               arg1 = opcode._height - 3;
-              pos = vector(arg1*arg1);
+              pos = vector(check_size(arg1,arg1));
               opcode[1] = pos;
               opcode[2] = arg1;
               opcode.move_to(code);
@@ -19632,9 +20051,11 @@ namespace cimg_library {
                 add_opcode(mp_mem_display,_cimg_mp_slot_nan);
                 _cimg_mp_return_nan();
               }
-              if (*ss8!='#') { // Vector
-                s1 = next_arg(ss8,se1,clevel1);
-                arg1 = compile(ss8,s1,depth1,0,block_flags);
+              s0 = ss8; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0!='#') { // Vector
+                s1 = next_arg(s0,se1,clevel1);
+                arg1 = compile(s0,s1,depth1,0,block_flags);
+                const bool is_comp_arg1 = return_comp;
                 arg2 = 0; arg3 = arg4 = arg5 = 1;
                 if (s1<se1) {
                   s2 = next_arg(s1 + 1,se1,clevel1);
@@ -19655,7 +20076,7 @@ namespace cimg_library {
                 _cimg_mp_check_type(arg5,5,1,0);
 
                 c1 = *s1; *s1 = 0;
-                variable_name.assign(CImg<charT>::string(ss8,true,true).unroll('y'),true);
+                variable_name.assign(CImg<charT>::string(s0,true,true).unroll('y'),true);
                 cimg::strpare(variable_name,false,true);
                 if (is_vector(arg1))
                   ((CImg<ulongT>::vector((ulongT)mp_vector_print,arg1,0,(ulongT)size(arg1),0),
@@ -19672,10 +20093,12 @@ namespace cimg_library {
                 opcode[2] = opcode._height - 8;
                 opcode.move_to(code);
                 *s1 = c1;
+                return_comp = is_comp_arg1;
                 _cimg_mp_return(arg1);
 
               } else { // Image
-                p1 = compile(ss8 + 1,se1,depth1,0,block_flags);
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 add_opcode(mp_image_display,_cimg_mp_slot_nan,p1);
                 _cimg_mp_return_nan();
@@ -19689,12 +20112,14 @@ namespace cimg_library {
               arg1 = code._width;
               arg6 = mempos;
               p1 = compile(s0,s1,depth1,0,block_flags); // Body
+              const bool is_comp_p1 = return_comp;
               arg2 = code._width;
               p2 = s1<se1?compile(++s1,se1,depth1,0,block_flags):1; // Condition
               _cimg_mp_check_type(p2,2,1,0);
               CImg<ulongT>::vector((ulongT)mp_do,p1,p2,arg2 - arg1,code._width - arg2,size(p1),
                                    p1>=arg6 && !is_const_scalar(p1),
                                    p2>=arg6 && !is_const_scalar(p2)).move_to(code,arg1);
+              return_comp = is_comp_p1;
               _cimg_mp_return(p1);
             }
 
@@ -19708,17 +20133,23 @@ namespace cimg_library {
                 _cimg_mp_return(scalar3(mp_dot,arg1,arg2,size(arg1),false));
               }
               _cimg_mp_check_type(arg2,2,1,0);
+              if (arg2==1) _cimg_mp_same(arg1);
+              if (arg1==1) _cimg_mp_same(arg2);
+              if (is_const_scalar(arg1) && is_const_scalar(arg2)) _cimg_mp_const_scalar(mem[arg1]*mem[arg2]);
+              if (!arg1 || !arg2) _cimg_mp_return(0);
               _cimg_mp_scalar2(mul,arg1,arg2);
             }
 
             if (!std::strncmp(ss,"draw(",5)) { // Draw image
               _cimg_mp_op("Function 'draw()'");
-              if (*ss5=='#') { // Index specified
-                s0 = next_arg(ss6,se1,clevel1);
-                p1 = compile(ss6,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { p1 = ~0U; s0 = ss5; }
+                s0 = s1;
+              } else p1 = ~0U;
 
               for (s = s0; s<se; ++s, ++pos) {
                 ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
@@ -19963,7 +20394,7 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               _cimg_mp_check_matrix_square(arg1,1);
               p1 = (unsigned int)cimg::round(std::sqrt((float)size(arg1)));
-              pos = vector((p1 + 1)*p1);
+              pos = vector(check_size(p1 + 1,p1));
               add_opcode(mp_matrix_eigen,pos,arg1,p1);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -19972,12 +20403,14 @@ namespace cimg_library {
             if (!std::strncmp(ss,"ellipse(",8)) { // Ellipse/circle drawing
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'ellipse()'");
-              if (*ss8=='#') { // Index specified
-                s0 = next_arg(ss + 9,se1,clevel1);
-                p1 = compile(ss + 9,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss + 9);
+              s0 = ss8; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { p1 = ~0U; s0 = ss8; }
+                s0 = s1;
+              } else p1 = ~0U;
               if (s0>=se1) compile(se1,se1,depth1,0,block_flags); // 'missing' argument error
               CImg<ulongT>::vector((ulongT)mp_ellipse,_cimg_mp_slot_nan,0,p1).move_to(l_opcode);
               for (s = s0; s<se; ++s) {
@@ -20001,10 +20434,15 @@ namespace cimg_library {
               s1 = ss4; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_end) code.swap(code_end);
-                pos = compile(s1,se1,depth1,p_ref,8);
+                try {
+                  pos = compile(s1,se1,depth1,p_ref,block_flags | 8);
+                } catch (...) {
+                  if (!is_inside_end) code.swap(code_end);
+                  throw;
+                }
                 if (!is_inside_end) code.swap(code_end);
                 result_end_dim = size(pos);
-                result_end = mem._data + pos;
+                result_end_index = pos;
                 is_end_code = true;
               }
               _cimg_mp_return_nan();
@@ -20015,7 +20453,12 @@ namespace cimg_library {
               s1 = ss6; while (s1<se1 && cimg::is_blank(*s1)) ++s1;
               if (s1!=se1) {
                 if (!is_inside_end_t) code.swap(code_end_t);
-                compile(s1,se1,depth1,p_ref,16);
+                try {
+                  compile(s1,se1,depth1,p_ref,block_flags | 16);
+                } catch (...) {
+                  if (!is_inside_end_t) code.swap(code_end_t);
+                  throw;
+                }
                 if (!is_inside_end_t) code.swap(code_end_t);
                 is_end_code = true;
               }
@@ -20145,6 +20588,7 @@ namespace cimg_library {
                 }
               }
 
+              check_size(arg2,arg3,arg4,arg5);
               p2 = arg2*arg3*arg4; // whd
               p3 = p2*arg5; // whds
 
@@ -20174,7 +20618,7 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               _cimg_mp_check_const_scalar(arg1,1,3);
               p1 = (unsigned int)mem[arg1];
-              pos = vector(p1*p1);
+              pos = vector(check_size(p1,p1));
               add_opcode(mp_eye,pos,p1);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -20295,14 +20739,15 @@ namespace cimg_library {
               _cimg_mp_op("Function 'find()'");
 
               // First argument: data to look at.
-              s0 = next_arg(ss5,se1,clevel1);
-              if (*ss5=='#') { // Index specified
-                p1 = compile(ss6,s0,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s2 = ss5; while (s2<se1 && cimg::is_blank(*s2)) ++s2;
+              s0 = next_arg(s2,se1,clevel1);
+              if (*s2=='#') { // Index specified
+                p1 = compile(++s2,s0,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s2);
                 _cimg_mp_check_list();
                 arg1 = ~0U;
               } else { // Vector specified
-                arg1 = compile(ss5,s0,depth1,0,block_flags);
+                arg1 = compile(s2,s0,depth1,0,block_flags);
                 if (!arg1) _cimg_mp_return(11); // Manage empty string -> -1
                 _cimg_mp_check_type(arg1,1,2,0);
                 p1 = ~0U;
@@ -20351,12 +20796,15 @@ namespace cimg_library {
               p2 = compile(++s1,s2,depth1,0,block_flags); // Cond
               arg3 = code._width;
               arg6 = mempos;
+              bool is_comp_p3;
               if (s3<se1) { // Body + post
                 p3 = compile(s3 + 1,se1,depth1,0,block_flags); // Body
+                is_comp_p3 = return_comp;
                 arg4 = code._width;
                 pos = compile(++s2,s3,depth1,0,block_flags); // Post
               } else {
                 p3 = compile(++s2,se1,depth1,0,block_flags); // Body only
+                is_comp_p3 = return_comp;
                 arg4 = pos = code._width;
               }
               _cimg_mp_check_type(p2,2,1,0);
@@ -20364,20 +20812,24 @@ namespace cimg_library {
                                    arg4 - arg3,code._width - arg4,
                                    p3>=arg6 && !is_const_scalar(p3),
                                    p2>=arg6 && !is_const_scalar(p2)).move_to(code,arg1);
+              return_comp = is_comp_p3;
               _cimg_mp_return(p3);
             }
 
             if (!std::strncmp(ss,"flood(",6)) { // Flood fill image
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'flood()'");
-              if (*ss6=='#') { // Index specified
-                s0 = next_arg(ss7,se1,clevel1);
-                p1 = compile(ss7,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss7);
+              s0 = ss6; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { p1 = ~0U; s0 = ss6; }
+                s0 = s1;
+              } else p1 = ~0U;
+              if (s0>=se1) compile(se1,se1,depth1,0,block_flags); // 'missing' argument error
               CImg<ulongT>::vector((ulongT)mp_flood,_cimg_mp_slot_nan,0,p1).move_to(l_opcode);
-              for (s = s0; s<se1; ++s) {
+              for (s = s0; s<se; ++s) {
                 ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
                 arg2 = compile(s,ns,depth1,0,block_flags);
@@ -20488,11 +20940,12 @@ namespace cimg_library {
           case 'h' :
             if (*ss1=='(') { // Image height
               _cimg_mp_op("Function 'h()'");
-              if (*ss2=='#') { // Index specified
-                p1 = compile(ss3,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss3);
+              s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss2!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_height,p1);
             }
 
@@ -20525,11 +20978,12 @@ namespace cimg_library {
           case 'i' :
             if (*ss1=='a' && *ss2=='(') { // Image average
               _cimg_mp_op("Function 'ia()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_ia,pos,p1);
               return_comp = true;
@@ -20538,11 +20992,12 @@ namespace cimg_library {
 
             if (*ss1=='c' && *ss2=='(') { // Image median
               _cimg_mp_op("Function 'ic()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_ic,pos,p1);
               return_comp = true;
@@ -20551,11 +21006,12 @@ namespace cimg_library {
 
             if (*ss1=='d' && *ss2=='(') { // Image std
               _cimg_mp_op("Function 'id()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_id,pos,p1);
               return_comp = true;
@@ -20588,11 +21044,12 @@ namespace cimg_library {
 
             if (*ss1=='m' && *ss2=='(') { // Image minimum value
               _cimg_mp_op("Function 'im()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_im,pos,p1);
               return_comp = true;
@@ -20601,11 +21058,12 @@ namespace cimg_library {
 
             if (*ss1=='M' && *ss2=='(') { // Image maximum value
               _cimg_mp_op("Function 'iM()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_iM,pos,p1);
               return_comp = true;
@@ -20614,11 +21072,12 @@ namespace cimg_library {
 
             if (*ss1=='n' && *ss2=='(') { // Image norm
               _cimg_mp_op("Function 'in()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_in,pos,p1);
               return_comp = true;
@@ -20627,11 +21086,12 @@ namespace cimg_library {
 
             if (*ss1=='p' && *ss2=='(') { // Image product
               _cimg_mp_op("Function 'ip()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_ip,pos,p1);
               return_comp = true;
@@ -20640,11 +21100,12 @@ namespace cimg_library {
 
             if (*ss1=='s' && *ss2=='(') { // Image sum
               _cimg_mp_op("Function 'is()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_is,pos,p1);
               return_comp = true;
@@ -20653,11 +21114,12 @@ namespace cimg_library {
 
             if (*ss1=='v' && *ss2=='(') { // Image variance
               _cimg_mp_op("Function 'iv()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_iv,pos,p1);
               return_comp = true;
@@ -20831,7 +21293,7 @@ namespace cimg_library {
                 _cimg_mp_op("Function 'isbool()'");
                 if (ss7==se1) _cimg_mp_return(0);
                 try { arg1 = compile(ss7,se1,depth1,0,block_flags); }
-                catch (CImgException&) { _cimg_mp_return(0); }
+                catch (CImgException&) { *se1 = ')'; _cimg_mp_return(0); }
                 if (is_vector(arg1)) _cimg_mp_vector1(isbool,arg1);
                 if (is_const_scalar(arg1)) _cimg_mp_return(mem[arg1]==0. || mem[arg1]==1.);
                 _cimg_mp_scalar1(isbool,arg1);
@@ -20841,7 +21303,7 @@ namespace cimg_library {
                 _cimg_mp_op("Function 'isconst()'");
                 if (ss8==se1) _cimg_mp_return(0);
                 try { arg1 = compile(ss8,se1,depth1,0,block_flags); }
-                catch (CImgException&) { _cimg_mp_return(0); }
+                catch (CImgException&) { *se1 = ')'; _cimg_mp_return(0); }
                 if (is_const_scalar(arg1)) _cimg_mp_return(1);
                 _cimg_mp_return(0);
               }
@@ -20859,7 +21321,7 @@ namespace cimg_library {
                 _cimg_mp_op("Function 'isexpr()'");
                 if (ss7==se1) _cimg_mp_return(0);
                 try { arg1 = compile(ss7,se1,depth1,0,block_flags); }
-                catch (CImgException&) { _cimg_mp_return(0); }
+                catch (CImgException&) { *se1 = ')'; _cimg_mp_return(0); }
                 _cimg_mp_return(1);
               }
 
@@ -20884,25 +21346,20 @@ namespace cimg_library {
               }
 
               if (!std::strncmp(ss,"isin(",5)) { // Is in sequence/vector?
-                if (ss5>=se1) _cimg_mp_return(0);
+                s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+                if (s0>=se1) _cimg_mp_return(0);
                 _cimg_mp_op("Function 'isin()'");
                 is_sth = true; // Are all arguments constants ?
-                for (s = ss5; s<se; ++s) {
+                for (s = s0; s<se; ++s) {
                   ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                  (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
                   arg1 = compile(s,ns,depth1,0,block_flags);
                   if (!is_const_scalar(arg1)) is_sth = false;
+                  else if (is_sth && l_opcode._width && mem[arg1]==mem[l_opcode(0,0)]) _cimg_mp_return(1);
                   CImg<ulongT>::vector(arg1,size(arg1)).move_to(l_opcode);
                   s = ns;
                 }
-                if (is_sth) { // All arguments are constant -> return constant
-                  if (l_opcode._width<2) _cimg_mp_return(0);
-                  const double target = mem[l_opcode(0,0)];
-                  for (unsigned int i = 1; i<l_opcode._width; ++i) {
-                    if (mem[l_opcode(i,0)]==target) _cimg_mp_return(1);
-                  }
-                  _cimg_mp_return(0);
-                }
+                if (l_opcode._width<2 || is_sth) _cimg_mp_return(0);
                 pos = scalar();
                 CImg<ulongT>::vector((ulongT)mp_isin,pos,0).move_to(l_opcode,0);
                 (l_opcode>'y').move_to(opcode);
@@ -20926,8 +21383,9 @@ namespace cimg_library {
                 _cimg_mp_op("Function 'isint()'");
                 if (ss6==se1) _cimg_mp_return(0);
                 s1 = next_arg(ss6,se1,clevel1);
+                const char sc1 = *s1;
                 try { arg1 = compile(ss6,s1,depth1,0,block_flags); }
-                catch (CImgException&) { _cimg_mp_return(0); }
+                catch (CImgException&) { *s1 = sc1; _cimg_mp_return(0); }
                 arg2 = arg3 = ~0U;
                 if (s1<se1) {
                   s2 = next_arg(++s1,se1,clevel1);
@@ -20940,7 +21398,7 @@ namespace cimg_library {
                 if (is_const_scalar(arg1) && (arg2==~0U || is_const_scalar(arg2)) &&
                     (arg3==~0U || is_const_scalar(arg3))) {
                   val = mem[arg1];
-                  is_sth = std::modf(val,&val1)==0;
+                  is_sth = cimg::type<double>::is_finite(val) && std::modf(val,&val1)==0;
                   if (arg2==~0U) _cimg_mp_return(is_sth);
                   if (arg3==~0U) _cimg_mp_return(is_sth && val>=mem[arg2]);
                   _cimg_mp_return(is_sth && val>=mem[arg2] && val<=mem[arg3]);
@@ -20960,14 +21418,19 @@ namespace cimg_library {
 
               if (!std::strncmp(ss,"isnum(",6)) { // Is number?
                 _cimg_mp_op("Function 'isnum()'");
+                s0 = ss6; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+                s1 = se1; while (s1>s0 && cimg::is_blank(*(s1 - 1))) --s1;
+                c1 = *s1; *s1 = 0;
                 val = 0;
-                if (cimg_sscanf(ss6,"%lf%c%c",&val,&sep,&end)==2 && sep==')') _cimg_mp_return(1);
-                _cimg_mp_return(0);
+                is_sth = cimg_sscanf(s0,"%lf%c%c",&val,&sep,&end)==1;
+                *s1 = c1;
+                _cimg_mp_return((unsigned int)is_sth);
               }
 
               if (!std::strncmp(ss,"ispercentage(",13)) { // Does argument ends with '%'?
                 _cimg_mp_op("Function 'ispercentage()'");
-                _cimg_mp_return((unsigned int)(*se2=='%'));
+                s1 = se1; while (s1>ss + 13 && cimg::is_blank(*(s1 - 1))) --s1;
+                _cimg_mp_return((unsigned int)(s1>ss + 13 && *(s1 - 1)=='%'));
               }
 
               if (!std::strncmp(ss,"isvar(",6)) { // Is existing variable?
@@ -20975,8 +21438,11 @@ namespace cimg_library {
                 if (ss6==se1) _cimg_mp_return(0);
                 s1 = ss6; while (s1<se && (*s1!=')' || level[s1 - expr._data]!=clevel)) ++s1; // Closing parenthesis
                 if (*s1!=')') _cimg_mp_return(0);
-                variable_name.assign(s1 - ss6 + 1);
-                if (variable_name._width) std::memcpy(variable_name,ss6,variable_name.width() - 1);
+                s0 = ss6; while (s0<s1 && cimg::is_blank(*s0)) ++s0;
+                while (s1>s0 && cimg::is_blank(*(s1 - 1))) --s1;
+                if (s1==s0) _cimg_mp_return(0);
+                variable_name.assign(s1 - s0 + 1);
+                std::memcpy(variable_name,s0,s1 - s0);
                 variable_name.back() = 0;
                 get_variable_pos(variable_name,arg1,arg2);
                 if (arg1!=~0U || arg2!=~0U) _cimg_mp_return(1);
@@ -20997,7 +21463,8 @@ namespace cimg_library {
           case 'l' :
             if (*ss1=='(') { // Size of image list
               _cimg_mp_op("Function 'l()'");
-              if (ss2!=se1) break;
+              s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (s0!=se1) break;
               _cimg_mp_scalar0(size_list);
             }
 
@@ -21035,12 +21502,18 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               if (is_const_scalar(arg1)) _cimg_mp_const_scalar(std::log(mem[arg1]));
 
-              is_sth = code.size()>0;
+              is_sth = code.size()>p3;
               CImg<ulongT> &pop = is_sth?code.back():CImg<ulongT>::empty();
               mp_func fn = (mp_func)(pop?pop[0]:0);
+              if (is_sth) {
+                const unsigned int arg1_end = arg1 + size(arg1);
+                for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                  for (unsigned int k = 1; k<code[i].size(); ++k)
+                    if (code[i][k]>=arg1 && code[i][k]<=arg1_end) { is_sth = false; break; }
+              }
 
               if (is_vector(arg1)) { // Vector-valued result
-                if (code.size()>p3 && is_comp_vector(arg1) && // Spot case 'log(1 + X)'
+                if (is_sth && is_comp_vector(arg1) && // Spot case 'log(1 + X)'
                     fn==mp_vector_increment && pop[1]==arg1) {
                   pop[0] = (ulongT)mp_vector_log1p;
                   _cimg_mp_return(arg1);
@@ -21049,7 +21522,7 @@ namespace cimg_library {
               }
 
               // Scalar result.
-              if (code.size()>p3 && is_comp_scalar(arg1) && // Spot case 'log(1 + x)'
+              if (is_sth && is_comp_scalar(arg1) && // Spot case 'log(1 + x)'
                   fn==mp_increment && pop[1]==arg1) {
                 pop[0] = (ulongT)mp_log1p;
                 _cimg_mp_return(arg1);
@@ -21313,7 +21786,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg3)._data,s0);
               }
-              pos = vector(wS*wD);
+              pos = vector(check_size(wS,wD));
               add_opcode(mp_mproj,pos,arg1,wS,hS,arg3,wD,arg5,arg6,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -21351,7 +21824,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg2)._data,p3,s0);
               }
-              pos = vector(arg4*p3);
+              pos = vector(check_size(arg4,p3));
               add_opcode(mp_matrix_mul,pos,arg1,arg2,arg4,arg5,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -21362,13 +21835,15 @@ namespace cimg_library {
 #ifdef cimg_mp_func_name
             if (!std::strncmp(ss,"name(",5)) { // Get image name as a string vector
               _cimg_mp_op("Function 'name()'");
-              if (*ss5=='#') { // Index specified
-                s0 = next_arg(ss6,se1,clevel1);
-                p1 = compile(ss6,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 is_sth = true; // is_index_specified?
-              } else { s0 = ss5; p1 = get_mem_img_index(); is_sth = false; }
+                s0 = s1;
+              } else { p1 = get_mem_img_index(); is_sth = false; }
               arg1 = s0<se1?compile(s0,se1,depth1,0,block_flags):~0U;
               if (arg1!=~0U) {
                 _cimg_mp_check_const_scalar(arg1,is_sth?2:1,3);
@@ -21452,13 +21927,15 @@ namespace cimg_library {
           case 'o' :
             if (!std::strncmp(ss,"o2c(",4)) { // Offset to coordinates
               _cimg_mp_op("Function 'o2c()'");
-              if (*ss4=='#') { // Index specified
-                s0 = next_arg(ss5,se1,clevel1);
-                p1 = compile(ss5,s0++,depth1,0,block_flags);
+              s0 = ss4; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
                 p2 = 1;
-                _cimg_mp_check_notnan_index(p1,ss5);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { p1 = ~0U; s0 = ss4; p2 = 0; }
+                s0 = s1;
+              } else { p1 = ~0U; p2 = 0; }
               s1 = next_arg(s0,se1,clevel1);
               arg1 = compile(s0,s1,depth1,0,block_flags);
               arg2 = s1!=se1?compile(++s1,se1,depth1,0,block_flags):0;
@@ -21529,20 +22006,22 @@ namespace cimg_library {
             if (!std::strncmp(ss,"polygon(",8)) { // Polygon/line drawing
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'polygon()'");
-              if (*ss8=='#') { // Index specified
-                s0 = next_arg(ss + 9,se1,clevel1);
-                p1 = compile(ss + 9,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss + 9);
+              s0 = ss8; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 pos = 2;
-              } else { p1 = ~0U; s0 = ss8; pos = 1; }
+                s0 = s1;
+              } else { p1 = ~0U; pos = 1; }
               if (s0>=se1) compile(se1,se1,depth1,0,block_flags); // 'missing' argument error
               CImg<ulongT>::vector((ulongT)mp_polygon,_cimg_mp_slot_nan,0,p1).move_to(l_opcode);
               for (s = s0; s<se; ++s, ++pos) {
                 ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
                 arg2 = compile(s,ns,depth1,0,block_flags);
-                if (pos>1 && is_vector(arg2)) // Vector argument allowed to specify coordinates and color
+                if (s>s0 && is_vector(arg2)) // Vector argument allowed to specify coordinates and color
                   CImg<ulongT>::sequence(size(arg2),arg2 + 1,arg2 + (ulongT)size(arg2)).move_to(l_opcode);
                 else {
                   _cimg_mp_check_type(arg2,pos,1,0);
@@ -21559,11 +22038,12 @@ namespace cimg_library {
             if (!std::strncmp(ss,"print(",6) ||
                 !std::strncmp(ss,"prints(",7)) { // Print expressions
               s0 = ss6 + (*ss5=='('?0:1);
+              while (s0<se1 && cimg::is_blank(*s0)) ++s0;
               is_sth = *ss5=='s'; // corresponding string must be printed?
               _cimg_mp_op(is_sth?"Function 'prints()'":"Function 'print()'");
               if (!is_sth && *s0=='#') { // Image
-                p1 = compile(ss7,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss7);
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 add_opcode(mp_image_print,_cimg_mp_slot_nan,p1);
                 _cimg_mp_return_nan();
@@ -21629,7 +22109,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,p2,s0);
               }
-              pos = vector((p2 + p3)*(arg3?std::min(p2,p3):p3)); // Size of output
+              pos = vector(check_size(p2 + p3,arg3?std::min(p2,p3):p3)); // Size of output
               add_opcode(mp_matrix_qr,pos,arg1,p2,p3,arg3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -21647,7 +22127,8 @@ namespace cimg_library {
 
             if ((cimg_sscanf(ss,"rand%u%c",&(arg1=~0U),&sep)==2 && sep=='(' && arg1>0) || // Random vector
                 ((arg1=~0U)==~0U &&
-                 (!std::strncmp(ss,"rand(#",6) ||
+                 ((!std::strncmp(ss,"rand(",5) &&
+                   *(s = ss5 + std::strspn(ss5," "))=='#') ||
                   (!std::strncmp(ss,"rand",4) && ss4<se1 && *ss4!='(' && (s=std::strchr(ss4,'('))!=0)))) {
               _cimg_mp_op("Function 'rand()'");
               p3 = 0;
@@ -21657,6 +22138,7 @@ namespace cimg_library {
                 arg1 = (unsigned int)mem[arg1];
               } else s = std::strchr(ss4,'(') + 1;
 
+              while (s<se1 && cimg::is_blank(*s)) ++s;
               if (arg1==~0U && *s=='#') { // Number of elements specified as first argument with '#'
                 s0 = next_arg(++s,se1,clevel1);
                 arg1 = compile(s,s0++,depth1,0,block_flags);
@@ -21666,9 +22148,10 @@ namespace cimg_library {
                 s = s0;
               }
 
+              while (s<se1 && cimg::is_blank(*s)) ++s;
               arg2 = p2 = 0; arg3 = 1; arg4 = arg5 = ~0U;
               if (s<se1) {
-                s1 = next_arg(s + 1,se1,clevel1);
+                s1 = next_arg(s,se1,clevel1);
                 arg3 = compile(s,s1,depth1,0,block_flags);
                 if (s1<se1) {
                   s2 = next_arg(++s1,se1,clevel1);
@@ -21722,6 +22205,7 @@ namespace cimg_library {
               if (is_vector(arg3)) set_reserved_vector(arg3); // Prevent from being used in further optimization
               else if (is_comp_scalar(arg3)) memtype[arg3] = -1;
               *se1 = ')';
+              return_comp = false;
               _cimg_mp_return(arg3);
             }
 
@@ -21778,13 +22262,14 @@ namespace cimg_library {
 
             if (!std::strncmp(ss,"resize(",7)) { // Vector or image resize
               _cimg_mp_op("Function 'resize()'");
-              if (*ss7!='#') { // Vector
+              s0 = ss7; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0!='#') { // Vector
                 pos = 1;
-                for (s = ss7; s<se; ++s, ++pos) {
+                for (s = s0; s<se; ++s, ++pos) {
                   ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                  (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
                   arg2 = compile(s,ns,depth1,0,block_flags);
-                  if (s!=ss7) _cimg_mp_check_type(arg2,pos,1,0);
+                  if (s!=s0) _cimg_mp_check_type(arg2,pos,1,0);
                   CImg<ulongT>::vector(arg2).move_to(l_opcode);
                   s = ns;
                 }
@@ -21830,7 +22315,7 @@ namespace cimg_library {
                   arg3 = (unsigned int)mem[opcode[2]]; opcode[2] = arg3;
                   arg4 = (unsigned int)mem[opcode[3]]; opcode[3] = arg4;
                   arg5 = (unsigned int)mem[opcode[4]]; opcode[4] = arg5;
-                  if (arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
+                  if ((double)arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
                     _cimg_mp_strerr;
                     throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                                 "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
@@ -21845,7 +22330,7 @@ namespace cimg_library {
                   if (arg2==opcode[1] && arg3==opcode[2] && arg4==opcode[3] && arg5==opcode[4]) // Particular case: copy
                     pos = copy(arg1);
                   else {
-                    pos = vector(arg2*arg3*arg4*arg5);
+                    pos = vector(check_size(arg2,arg3,arg4,arg5));
                     opcode.resize(1,18,1,1,0,0,0,1);
                     opcode[0] = (ulongT)mp_vector_resize_ext;
                     opcode[1] = (ulongT)pos;
@@ -21858,14 +22343,15 @@ namespace cimg_library {
 
               } else { // Image
                 if (!is_inside_critical) is_parallelizable = false;
-                s0 = next_arg(ss8,se1,clevel1);
-                p1 = compile(ss8,s0++,depth1,0,block_flags);
+                s1 = next_arg(++s0,se1,clevel1);
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
                 l_opcode.assign(); // Don't use 'opcode': it can be modified by further calls to 'compile()'!
                 CImg<ulongT>::vector((ulongT)mp_image_resize,_cimg_mp_slot_nan,p1,~0U,~0U,~0U,~0U,1,0,0,0,0,0).
                   move_to(l_opcode);
                 pos = 0;
-                for (s = s0; s<se && pos<10; ++s) {
+                for (s = s1; s<se && pos<10; ++s) {
                   ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
                                  (*ns!=')' || level[ns - expr._data]!=clevel)) ++ns;
                   arg1 = compile(s,ns,depth1,0,block_flags);
@@ -21997,11 +22483,12 @@ namespace cimg_library {
           case 's' :
             if (*ss1=='(') { // Image spectrum
               _cimg_mp_op("Function 's()'");
-              if (*ss2=='#') { // Index specified
-                p1 = compile(ss3,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss3);
+              s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss2!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_spectrum,p1);
             }
 
@@ -22219,7 +22706,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg2)._data,p3,s0);
               }
-              pos = vector(arg6*p3);
+              pos = vector(check_size(arg6,p3));
               add_opcode(mp_solve,pos,arg1,arg2,arg6,arg5,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -22285,9 +22772,10 @@ namespace cimg_library {
 
             if (!std::strncmp(ss,"stats(",6)) { // Image/vector statistics
               _cimg_mp_op("Function 'stats()'");
-              if (*ss6!='#' && ss6!=se1) { // Vector
-                s1 = next_arg(ss6,se1,clevel1);
-                arg1 = compile(ss6,s1,depth1,0,block_flags); // Vector
+              s0 = ss6; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0!='#' && s0!=se1) { // Vector
+                s1 = next_arg(s0,se1,clevel1);
+                arg1 = compile(s0,s1,depth1,0,block_flags); // Vector
                 _cimg_mp_check_type(arg1,1,2,0);
                 p1 = size(arg1);
                 arg2 = arg3 = arg4 = arg5 = 1;
@@ -22324,11 +22812,11 @@ namespace cimg_library {
                 pos = vector(15);
                 add_opcode(mp_vector_stats,pos,arg1,arg2,arg3,arg4,arg5);
               } else { // Image
-                if (*ss6=='#') { // Index specified
-                  p1 = compile(ss7,se1,depth1,0,block_flags);
-                  _cimg_mp_check_notnan_index(p1,ss7);
+                if (*s0=='#') { // Index specified
+                  p1 = compile(++s0,se1,depth1,0,block_flags);
+                  _cimg_mp_check_notnan_index(p1,s0);
                   _cimg_mp_check_list();
-                } else { if (ss6!=se1) break; p1 = ~0U; }
+                } else { if (s0!=se1) break; p1 = ~0U; }
                 pos = vector(15);
                 add_opcode(mp_image_stats,pos,p1);
               }
@@ -22382,13 +22870,14 @@ namespace cimg_library {
               _cimg_mp_op("Function 'string()'");
               CImg<ulongT>::vector((ulongT)mp_string,0,0,0).move_to(l_opcode);
 
-              if (*ss7=='#') { // Output vector size specified with '#'
-                s0 = next_arg(ss8,se1,clevel1);
-                arg1 = compile(ss8,s0++,depth1,0,block_flags);
+              s = ss7; while (s<se1 && cimg::is_blank(*s)) ++s;
+              if (*s=='#') { // Output vector size specified with '#'
+                s0 = next_arg(++s,se1,clevel1);
+                arg1 = compile(s,s0++,depth1,0,block_flags);
                 _cimg_mp_check_const_scalar(arg1,1,3);
                 arg1 = (unsigned int)mem[arg1];
                 s = s0;
-              } else { arg1=~0U; s = ss7; }
+              } else arg1 = ~0U;
 
               p1 = 0;
               for (; s<se; ++s) {
@@ -22398,8 +22887,8 @@ namespace cimg_library {
                 p2 = size(arg2);
                 if (p2) p1+=p2;
                 else {
-                  if (is_const_scalar(arg2)) p1+=cimg_snprintf(variable_name.assign(24),24,"%.17g",mem[arg2]);
-                  else p1+=23;
+                  if (is_const_scalar(arg2)) p1+=cimg_snprintf(variable_name.assign(32),32,"%.17g",mem[arg2]);
+                  else p1+=24;
                 }
                 CImg<ulongT>::vector(arg2,p2).move_to(l_opcode);
                 s = ns;
@@ -22434,7 +22923,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,p2,s0);
               }
-              pos = vector(p1 + p2 + p2*p2);
+              pos = vector(check_size(p2,p3 + p2 + 1));
               add_opcode(mp_matrix_svd,pos,arg1,p2,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -22443,11 +22932,14 @@ namespace cimg_library {
             if (!std::strncmp(ss,"swap(",5)) { // Swap values
               _cimg_mp_op("Function 'swap()'");
 
-              if (*ss5=='#') { // Swap image values
-                s0 = next_arg(ss6,se1,clevel1); // #ind
-                p1 = compile(ss6,s0++,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Swap image values
+                if (!is_inside_critical) is_parallelizable = false;
+                s1 = next_arg(++s0,se1,clevel1); // #ind
+                p1 = compile(s0,s1++,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
+                s0 = s1;
                 s1 = next_arg(s0,se1,clevel1); // pos0
                 arg1 = compile(s0,s1,depth1,0,block_flags);
                 s2 = next_arg(++s1,se1,clevel1); // pos1
@@ -22462,13 +22954,18 @@ namespace cimg_library {
                 arg2 = compile(++s1,se1,depth1,ref._data + 7,block_flags);
                 p1 = size(arg1);
                 _cimg_mp_check_type(arg2,2,p1?2:1,p1);
-                if (is_const_scalar(arg1) || is_const_scalar(arg2)) {
+                const bool
+                  is_const1 = is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                    (ref[0]==1 && is_const_vector_slot(ref[1])),
+                  is_const2 = is_const_scalar(arg2) || is_const_vector_slot(arg2) ||
+                    (ref[7]==1 && is_const_vector_slot(ref[8]));
+                if (is_const1 || is_const2) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: %s argument cannot be a constant, "
                                               "in expression '%s'.",
                                               pixel_type(),_cimg_mp_calling_function,s_op,
-                                              is_const_scalar(arg1)?"First":"Second",s0);
+                                              is_const1?"First":"Second",s0);
                 }
                 add_opcode(mp_swap,arg1,arg2,p1);
 
@@ -22613,11 +23110,11 @@ namespace cimg_library {
               p1 = size(arg1);
               if (p1>0) pos = is_comp_vector(arg1)?arg1:((return_comp = true), vector(p1));
               else {
-                pos = scalar();
                 if (is_const_scalar(arg1) && is_const_scalar(arg2)) {
                   val = mem[arg1];
                   _cimg_mp_const_scalar(val?(mem[arg2]?cimg::sign(val):val):0);
                 }
+                pos = ((return_comp = true), scalar());
               }
               add_opcode(mp_unitnorm,pos,arg1,p1,arg2);
               _cimg_mp_return(pos);
@@ -22694,6 +23191,7 @@ namespace cimg_library {
                 arg1 = (unsigned int)mem[arg1];
               } else s = std::strchr(ss6,'(') + 1;
 
+              while (s<se1 && cimg::is_blank(*s)) ++s;
               if (arg1==~0U && *s=='#') { // Number of elements specified as first argument with '#'
                 s0 = next_arg(++s,se1,clevel1);
                 arg1 = compile(s,s0++,depth1,0,block_flags);
@@ -22828,11 +23326,12 @@ namespace cimg_library {
           case 'w' :
             if (*ss1=='(') { // Image width
               _cimg_mp_op("Function 'w()'");
-              if (*ss2=='#') { // Index specified
-                p1 = compile(ss3,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss3);
+              s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss2!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_width,p1);
             }
 
@@ -22887,7 +23386,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             std::max(p2,1U),arg3,arg4,arg5,arg6,arg3*arg4*arg5*arg6);
               }
-              pos = vector(arg3*arg4*arg5*(unsigned int)opcode[4]);
+              pos = vector(check_size(arg3,arg4,arg5,(unsigned int)opcode[4]));
               opcode.resize(1,15,1,1,0,0,0,1);
               opcode[0] = (ulongT)mp_warp;
               opcode[1] = (ulongT)pos;
@@ -22910,21 +23409,23 @@ namespace cimg_library {
 
             if (*ss1=='h' && *ss2=='(') { // Image width*height
               _cimg_mp_op("Function 'wh()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_wh,p1);
             }
 
             if (*ss1=='h' && *ss2=='d' && *ss3=='(') { // Image width*height*depth
               _cimg_mp_op("Function 'whd()'");
-              if (*ss4=='#') { // Index specified
-                p1 = compile(ss5,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss5);
+              s0 = ss4; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss4!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_whd,p1);
             }
 
@@ -22947,11 +23448,12 @@ namespace cimg_library {
 
             if (*ss1=='h' && *ss2=='d' && *ss3=='s' && *ss4=='(') { // Image width*height*depth*spectrum
               _cimg_mp_op("Function 'whds()'");
-              if (*ss5=='#') { // Index specified
-                p1 = compile(ss6,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss6);
+              s0 = ss5; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss5!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               _cimg_mp_scalar1(image_whds,p1);
             }
             break;
@@ -22959,11 +23461,12 @@ namespace cimg_library {
           case 'x' :
             if (*ss1=='m' && *ss2=='(') { // Image x-coordinate of minimum value
               _cimg_mp_op("Function 'xm()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_xm,pos,p1);
               return_comp = true;
@@ -22972,11 +23475,12 @@ namespace cimg_library {
 
             if (*ss1=='M' && *ss2=='(') { // Image x-coordinate of maximum value
               _cimg_mp_op("Function 'xM()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_xM,pos,p1);
               return_comp = true;
@@ -22999,11 +23503,12 @@ namespace cimg_library {
           case 'y' :
             if (*ss1=='m' && *ss2=='(') { // Image y-coordinate of minimum value
               _cimg_mp_op("Function 'ym()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_ym,pos,p1);
               return_comp = true;
@@ -23012,11 +23517,12 @@ namespace cimg_library {
 
             if (*ss1=='M' && *ss2=='(') { // Image y-coordinate of maximum value
               _cimg_mp_op("Function 'yM()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_yM,pos,p1);
               return_comp = true;
@@ -23027,11 +23533,12 @@ namespace cimg_library {
           case 'z' :
             if (*ss1=='m' && *ss2=='(') { // Image z-coordinate of minimum value
               _cimg_mp_op("Function 'zm()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_zm,pos,p1);
               return_comp = true;
@@ -23040,11 +23547,12 @@ namespace cimg_library {
 
             if (*ss1=='M' && *ss2=='(') { // Image z-coordinate of maximum value
               _cimg_mp_op("Function 'zM()'");
-              if (*ss3=='#') { // Index specified
-                p1 = compile(ss4,se1,depth1,0,block_flags);
-                _cimg_mp_check_notnan_index(p1,ss4);
+              s0 = ss3; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              if (*s0=='#') { // Index specified
+                p1 = compile(++s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_notnan_index(p1,s0);
                 _cimg_mp_check_list();
-              } else { if (ss3!=se1) break; p1 = ~0U; }
+              } else { if (s0!=se1) break; p1 = ~0U; }
               pos = scalar();
               add_opcode(mp_image_stats_zM,pos,p1);
               return_comp = true;
@@ -23157,7 +23665,8 @@ namespace cimg_library {
             if (arg4==1) { // Single scalar argument
               p1 = (unsigned int)opcode[opcode._height - 1];
               arg1 = (unsigned int)opcode[opcode._height - 2] + (p1?1:0);
-              if (val>0) { _cimg_mp_scalar1(abs,arg1); } else { _cimg_mp_scalar2(neq,arg1,0); }
+              if (cimg::type<double>::is_nan(val)) _cimg_mp_return_nan();
+              if (val) { _cimg_mp_scalar1(abs,arg1); } else { _cimg_mp_scalar2(neq,arg1,0); }
             }
             opcode[1] = pos = scalar();
             opcode.move_to(code);
@@ -23168,9 +23677,10 @@ namespace cimg_library {
           if ((*ss=='u' || *ss=='v') && *ss1=='(') { // Random value with uniform distribution in specified range
             is_sth = *ss=='v'; // is integer generator?
             _cimg_mp_op(is_sth?"Function 'v()'":"Function 'u()'");
-            if (*ss2==')') _cimg_mp_return(scalar0(is_sth?mp_rand_int_0_1:mp_rand_double_0_1));
-            s1 = next_arg(ss2,se1,clevel1);
-            arg1 = compile(ss2,s1,depth1,0,block_flags);
+            s0 = ss2; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+            if (s0==se1) _cimg_mp_return(scalar0(is_sth?mp_rand_int_0_1:mp_rand_double_0_1));
+            s1 = next_arg(s0,se1,clevel1);
+            arg1 = compile(s0,s1,depth1,0,block_flags);
             arg3 = arg4 = 1;
             if (s1<se1) {
               s2 = next_arg(++s1,se1,clevel1);
@@ -23268,7 +23778,8 @@ namespace cimg_library {
               if (op==mp_avg || op==mp_gcd || op==mp_lcm || op==mp_max || op==mp_maxabs ||
                   op==mp_med || op==mp_min || op==mp_minabs || op==mp_prod || op==mp_sum)
                 _cimg_mp_same(arg2);
-              if (op==mp_argmax || op==mp_argmaxabs || op==mp_argmin || op==mp_argminabs)
+              if (op==mp_argmax || op==mp_argmaxabs || op==mp_argmin || op==mp_argminabs ||
+                  op==mp_std || op==mp_var)
                 _cimg_mp_return(0);
             }
             if (is_scalar && opcode[2]==7) { // Special optimizable case 'fn(a,b)'
@@ -23336,6 +23847,7 @@ namespace cimg_library {
                       k+=variable_name._width - 2;
                     } else {
                       std::memmove(_expr._data + k,_expr._data + k + 1,arg1 - k - 1);
+                      --_expr._width;
                       --k;
                     }
                   }
@@ -23358,7 +23870,15 @@ namespace cimg_library {
               level.swap(_level);
               s0 = user_macro;
               user_macro = macro_def[l];
-              pos = compile(expr._data,expr._data + expr._width - 1,depth1,p_ref,block_flags);
+              try {
+                pos = compile(expr._data,expr._data + expr._width - 1,depth1,p_ref,block_flags);
+              } catch (...) {
+                user_macro = s0;
+                level.swap(_level);
+                pexpr.swap(_pexpr);
+                expr.swap(_expr);
+                throw;
+              }
               user_macro = s0;
               level.swap(_level);
               pexpr.swap(_pexpr);
@@ -23558,7 +24078,7 @@ namespace cimg_library {
                               cimg::mod((int)mem[arg1],imglist.width()):~0U);
           if (*ss=='w' && *ss1=='h') { // wh#ind
             if (!imglist) _cimg_mp_return(0);
-            if (p1!=~0U) _cimg_mp_const_scalar(imglist[p1]._width*imglist[p1]._height);
+            if (p1!=~0U) _cimg_mp_const_scalar((double)imglist[p1]._width*imglist[p1]._height);
             _cimg_mp_scalar1(image_wh,arg1);
           }
           arg2 = ~0U;
@@ -23626,7 +24146,7 @@ namespace cimg_library {
           _cimg_mp_check_notnan_index(arg1,ss4);
           if (!imglist) _cimg_mp_return(0);
           p1 = (unsigned int)(is_const_scalar(arg1)?cimg::mod((int)mem[arg1],imglist.width()):~0U);
-          if (p1!=~0U) _cimg_mp_const_scalar(imglist[p1]._width*imglist[p1]._height*imglist[p1]._depth);
+          if (p1!=~0U) _cimg_mp_const_scalar((double)imglist[p1]._width*imglist[p1]._height*imglist[p1]._depth);
           _cimg_mp_scalar1(image_whd,arg1);
         }
         if (*ss=='w' && *ss1=='h' && *ss2=='d' && *ss3=='s' && *ss4=='#' && ss5<se) { // whds#ind
@@ -23635,7 +24155,8 @@ namespace cimg_library {
           if (!imglist) _cimg_mp_return(0);
           p1 = (unsigned int)(is_const_scalar(arg1)?cimg::mod((int)mem[arg1],imglist.width()):~0U);
           if (p1!=~0U)
-            _cimg_mp_const_scalar(imglist[p1]._width*imglist[p1]._height*imglist[p1]._depth*imglist[p1]._spectrum);
+            _cimg_mp_const_scalar((double)imglist[p1]._width*imglist[p1]._height*
+                                  imglist[p1]._depth*imglist[p1]._spectrum);
           _cimg_mp_scalar1(image_whds,arg1);
         }
 
@@ -24023,6 +24544,12 @@ namespace cimg_library {
         return is_tmp;
       }
 
+      // Return true if specified pos belongs to vectors '_0' or '_1'.
+      bool is_const_vector_slot(const unsigned int pos) {
+        return (_0_index!=~0U && pos>=_0_index && pos<=_0_index + size(_0_index)) ||
+               (_1_index!=~0U && pos>=_1_index && pos<=_1_index + size(_1_index));
+      }
+
       // Return true if specified scalar value is a (temporary) computational value.
       bool is_comp_scalar(const unsigned int arg) const {
         return !memtype[arg];
@@ -24056,6 +24583,28 @@ namespace cimg_library {
       // Return size of specified value (0: scalar, N>0: vectorN).
       unsigned int size(const unsigned int arg) const {
         return is_scalar(arg)?0U:memtype[arg] - 1U;
+      }
+
+      // Check if an image/vector of specified size can be safely allocated in parser memory.
+      unsigned int check_size(const ulongT w, const ulongT h=1, const ulongT d=1, const ulongT s=1) {
+        const double siz = (double)w*h*d*s;
+        if (siz>cimg::type<intT>::max() - 2) {
+          CImg<charT> err;
+          if (ss_op) cimg::strellipsize(CImg<charT>::string(ss_op).move_to(err),64);
+          if (h==1 && d==1 && s==1)
+            throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                        "CImg<%s>::%s: %s%s Specified size (%.0f) is too large%s%s%s.",
+                                        pixel_type(),_cimg_mp_calling_function,
+                                        s_op?s_op:"",s_op && *s_op?":":"",
+                                        siz,err?", in expression '":"",err?err._data:"",err?"'":"");
+          throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                      "CImg<%s>::%s: %s%s Specified size (%.0fx%.0fx%.0fx%.0f) is too large%s%s%s.",
+                                      pixel_type(),_cimg_mp_calling_function,
+                                      s_op?s_op:"",s_op && *s_op?":":"",
+                                      (double)w,(double)h,(double)d,(double)s,
+                                      err?", in expression '":"",err?err._data:"",err?"'":"");
+        }
+        return (unsigned int)siz;
       }
 
       // Check if a memory slot is a positive integer constant scalar value.
@@ -24265,22 +24814,34 @@ namespace cimg_library {
       }
 
       // Insert new vector of specified size in memory.
-      unsigned int vector(const unsigned int siz) {
-        if (!siz) return _cimg_mp_slot_nan;
-        if (mempos + siz>=mem._width) {
-          mem.resize(2*mem._width + siz,1,1,1,0);
+      unsigned int vector(const ulongT _siz) {
+        if (!_siz) return _cimg_mp_slot_nan;
+        const unsigned int siz = check_size(_siz);
+        if ((double)mempos + siz>=mem._width) {
+          const double new_siz = std::min((double)cimg::type<unsigned int>::max(),2.*mem._width + siz);
+          if (new_siz<=(double)mempos + siz) {
+            CImg<charT> err;
+            if (ss_op) cimg::strellipsize(CImg<charT>::string(ss_op).move_to(err),64);
+            throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                        "CImg<%s>::%s: %s%s Memory capacity exceeded for vector of size %u%s%s%s.",
+                                        pixel_type(),_cimg_mp_calling_function,
+                                        s_op?s_op:"",s_op && *s_op?":":"",siz,
+                                        err?", in expression '":"",err?err._data:"",err?"'":"");
+          }
+          mem.resize((unsigned int)new_siz,1,1,1,0);
           memtype.resize(mem._width,1,1,1,0);
         }
         const unsigned int pos = mempos++;
         mem[pos] = cimg::type<double>::nan();
-        memtype[pos] = siz + 1;
+        memtype[pos] = (intT)(siz + 1);
         mempos+=siz;
         return pos;
       }
 
       // Insert new initialized vector.
-      unsigned int vector(const unsigned int siz, const double value) {
-        const unsigned int pos = vector(siz);
+      unsigned int vector(const ulongT _siz, const double value) {
+        if (!_siz) return _cimg_mp_slot_nan;
+        const unsigned int pos = vector(_siz), siz = (unsigned int)_siz;
         double *ptr = &mem[pos] + 1;
         for (unsigned int i = 0; i<siz; ++i) *(ptr++) = value;
         return pos;
@@ -24408,6 +24969,12 @@ namespace cimg_library {
         }
         return_comp = true;
         return scalar1(mp_copy,arg); // Scalar
+      }
+
+      // Reset 'return_comp' flag when returning a compile-time constant or built-in slot.
+      unsigned int check_return(const unsigned int arg) {
+        if (arg<=_cimg_mp_slot_c || (arg<memtype._width && is_const_scalar(arg))) return_comp = false;
+        return arg;
       }
 
       // Set reserved status to all values of a vector.
@@ -25467,9 +26034,9 @@ namespace cimg_library {
           is_push_heap?(is_n?"da_push_heap_n":"da_push_heap"):
           is_push?(is_n?"da_push_n":"da_push"):
           (is_n?"da_insert_n":"da_insert");
+        mp_check_list(mp,s_op);
         const unsigned int ind = (unsigned int)cimg::mod((int)_mp_arg(2),mp.imglist.width());
         CImg<T> &img = mp.imglist[ind];
-        mp_check_list(mp,s_op);
         const unsigned int
           dim = (unsigned int)(mp.opcode[5]==~0U?img._spectrum:mp.opcode[5]),
           dim1 = std::max(1U,dim),
@@ -25926,12 +26493,12 @@ namespace cimg_library {
             while (l<siz && ptr[l]) ++l;
             CImg<doubleT>(ptr,l,1,1,1,true).move_to(_str);
           } else { // Scalar argument -> number
-            it.assign(24);
+            it.assign(32);
             cimg_snprintf(it,it._width,"%.17g",_mp_arg(3 + 2*n));
             CImg<charT>::string(it,false,true).move_to(_str);
           }
         }
-        CImg(1,1,1,1,0).move_to(_str);
+        CImg<charT>(1,1,1,1,0).move_to(_str);
         const CImg<charT> str = _str>'x';
         std::fprintf(cimg::output(),"\n%s",str._data);
         return cimg::type<double>::nan();
@@ -26148,7 +26715,9 @@ namespace cimg_library {
 
         // Forward search.
         if (step>0) {
-          const double *const nptr1e = max_iterations==~0U?ptr1e:std::min(ptr1e,ptr1 + step*max_iterations);
+          const ulongT rem = (ulongT)(ptr1e - ptr1), ustep = (ulongT)step;
+          const double *const nptr1e = max_iterations==~0U || (ulongT)max_iterations>(rem - 1)/ustep?
+            ptr1e:ptr1 + ustep*max_iterations;
           do {
             if (cimg::type<double>::is_nan(*ptr2b))
               while (ptr1<nptr1e && !cimg::type<double>::is_nan(*ptr1)) ptr1+=step;
@@ -26164,7 +26733,9 @@ namespace cimg_library {
         }
 
         // Backward search.
-        const double *const nptr1b = max_iterations==~0U?ptr1b:std::max(ptr1b,ptr1 + step*((longT)max_iterations - 1));
+        const ulongT rem = (ulongT)(ptr1 - ptr1b), ustep = (ulongT)(-(longT)step);
+        const double *const nptr1b = max_iterations==~0U || (ulongT)(max_iterations - 1)>rem/ustep?
+          ptr1b:ptr1 - ustep*(max_iterations - 1);
         do {
           if (cimg::type<double>::is_nan(*ptr2b))
             while (ptr1>=nptr1b && !cimg::type<double>::is_nan(*ptr1)) ptr1+=step;
@@ -26836,15 +27407,20 @@ namespace cimg_library {
           ind = (unsigned int)cimg::mod((int)_mp_arg(3),mp.imglist.width());
         }
         CImg<T> &img = ind==~0U?mp.imgout:mp.imglist[ind];
-        unsigned int
-          dx = (unsigned int)mp.opcode[8],
-          dy = (unsigned int)mp.opcode[9],
-          dz = (unsigned int)mp.opcode[10],
-          dc = (unsigned int)mp.opcode[11];
-        dx = dx==~0U?img._width:(unsigned int)_mp_arg(8);
-        dy = dy==~0U?img._height:(unsigned int)_mp_arg(9);
-        dz = dz==~0U?img._depth:(unsigned int)_mp_arg(10);
-        dc = dc==~0U?img._spectrum:(unsigned int)_mp_arg(11);
+        if (!img._data) return cimg::type<double>::nan();
+        int
+          dx = (int)mp.opcode[8],
+          dy = (int)mp.opcode[9],
+          dz = (int)mp.opcode[10],
+          dc = (int)mp.opcode[11];
+        dx = (unsigned int)dx==~0U?(int)img._width:(int)_mp_arg(8);
+        dy = (unsigned int)dy==~0U?(int)img._height:(int)_mp_arg(9);
+        dz = (unsigned int)dz==~0U?(int)img._depth:(int)_mp_arg(10);
+        dc = (unsigned int)dc==~0U?(int)img._spectrum:(int)_mp_arg(11);
+        if (dx<=0 || dy<=0 || dz<=0 || dc<=0)
+          throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Function 'draw()': "
+                                      "Invalid specified sprite geometry (%d,%d,%d,%d).",
+                                      mp.imgin.pixel_type(),dx,dy,dz,dc);
 
         const ulongT sizS = mp.opcode[2];
         if (sizS<(ulongT)dx*dy*dz*dc)
@@ -26862,8 +27438,8 @@ namespace cimg_library {
               throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Function 'draw()': "
                                           "Mask vector (%lu values) and specified sprite geometry (%u,%u,%u,%u) "
                                           "(%lu values) do not match.",
-                                          mp.imgin.pixel_type(),sizS,dx,dy,dz,dc,(ulongT)dx*dy*dz*dc);
-            const CImg<doubleT> M(&_mp_arg(13) + 1,dx,dy,dz,(unsigned int)(sizM/(dx*dy*dz)),true);
+                                          mp.imgin.pixel_type(),sizM,dx,dy,dz,dc,(ulongT)dx*dy*dz);
+            const CImg<doubleT> M(&_mp_arg(13) + 1,dx,dy,dz,(unsigned int)(sizM/((ulongT)dx*dy*dz)),true);
             img.draw_image(x,y,z,c,S,M,opacity,(float)_mp_arg(15));
           } else img.draw_image(x,y,z,c,S,opacity);
         }
@@ -26931,7 +27507,9 @@ namespace cimg_library {
 
         // Forward search.
         if (step>0) {
-          const T *const nptr1e = max_iterations==~0U?ptr1e:std::min(ptr1e,ptr1 + step*max_iterations);
+          const ulongT rem = (ulongT)(ptr1e - ptr1), ustep = (ulongT)step;
+          const T *const nptr1e = max_iterations==~0U || (ulongT)max_iterations>(rem - 1)/ustep?
+            ptr1e:ptr1 + ustep*max_iterations;
           do {
             if (cimg::type<double>::is_nan(*ptr2b))
               while (ptr1<nptr1e && !cimg::type<double>::is_nan(*ptr1)) ptr1+=step;
@@ -26947,7 +27525,9 @@ namespace cimg_library {
         }
 
         // Backward search.
-        const T *const nptr1b = max_iterations==~0U?ptr1b:std::max(ptr1b,ptr1 + step*((longT)max_iterations - 1));
+        const ulongT rem = (ulongT)(ptr1 - ptr1b), ustep = (ulongT)(-(longT)step);
+        const T *const nptr1b = max_iterations==~0U || (ulongT)(max_iterations - 1)>rem/ustep?
+          ptr1b:ptr1 - ustep*(max_iterations - 1);
         do {
           if (cimg::type<double>::is_nan(*ptr2b))
             while (ptr1>=nptr1b && !cimg::type<double>::is_nan(*ptr1)) ptr1+=step;
@@ -27529,7 +28109,7 @@ namespace cimg_library {
       static double mp_isint(_cimg_math_parser& mp) {
         const double val = _mp_arg(2), imin = mp.opcode[3]==~0U?0:_mp_arg(3), imax = mp.opcode[4]==~0U?0:_mp_arg(4);
         double intpart;
-        const bool is_int = std::modf(val,&intpart)==0;
+        const bool is_int = cimg::type<double>::is_finite(val) && std::modf(val,&intpart)==0;
         if (mp.opcode[3]==~0U) return is_int;
         if (mp.opcode[4]==~0U) return is_int && val>=imin;
         return is_int && val>=imin && val<=imax;
@@ -27545,7 +28125,7 @@ namespace cimg_library {
         double intpart;
         for (unsigned int k = 0; k<siz; ++k) {
           double val = ptrs[k];
-          const bool is_int = std::modf(val,&intpart)==0;
+          const bool is_int = cimg::type<double>::is_finite(val) && std::modf(val,&intpart)==0;
           if (mp.opcode[4]==~0U) val = (double)is_int;
           else if (mp.opcode[5]==~0U) val = (double)(is_int && val>=imin);
           else val = (double)(is_int && val>=imin && val<=imax);
@@ -27931,7 +28511,7 @@ namespace cimg_library {
             ox = (int)mp.mem[_cimg_mp_slot_x],
             oy = (int)mp.mem[_cimg_mp_slot_y],
             oz = (int)mp.mem[_cimg_mp_slot_z],
-            oc = (int)mp.mem[_cimg_mp_slot_c];
+            oc = *p_ref>=4?0:(int)mp.mem[_cimg_mp_slot_c];
           off = img.offset(ox,oy,oz,oc);
         }
         const longT img_size = (longT)img.size();
@@ -28275,21 +28855,22 @@ namespace cimg_library {
         }
         const CImg<T> &img = ind==~0U?mp.imgin:mp.imglist[ind];
         double *ptrd = &_mp_arg(1) + 1;
-        longT offset = (longT)_mp_arg(3);
+        const double _offset = _mp_arg(3);
         const bool boundary_conditions = (bool)_mp_arg(4);
-        if (boundary_conditions && (!img || offset<0 || (ulongT)offset>=img.size()))
+        if (boundary_conditions && (!img || !(_offset>-1. && _offset<(double)img.size())))
           ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = -1;
+        else if (!img || !(_offset>(double)cimg::type<longT>::min() - 1 &&
+                           _offset<(double)cimg::type<longT>::max() + 1))
+          ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = cimg::type<double>::nan();
         else {
-          if (!img) ptrd[0] = ptrd[1] = ptrd[2] = ptrd[3] = cimg::type<double>::nan();
-          else {
-            *(ptrd++) = (double)(offset%img.width());
-            offset/=img.width();
-            *(ptrd++) = (double)(offset%img.height());
-            offset/=img.height();
-            *(ptrd++) = (double)(offset%img.depth());
-            offset/=img.depth();
-            *ptrd = (double)(offset%img.spectrum());
-          }
+          longT offset = (longT)_offset;
+          *(ptrd++) = (double)(offset%img.width());
+          offset/=img.width();
+          *(ptrd++) = (double)(offset%img.height());
+          offset/=img.height();
+          *(ptrd++) = (double)(offset%img.depth());
+          offset/=img.depth();
+          *ptrd = (double)(offset%img.spectrum());
         }
         return cimg::type<double>::nan();
       }
@@ -28530,12 +29111,12 @@ namespace cimg_library {
             while (l<siz && ptr[l]) ++l;
             CImg<doubleT>(ptr,l,1,1,1,true).move_to(_str);
           } else { // Scalar argument -> number
-            it.assign(24);
+            it.assign(32);
             cimg_snprintf(it,it._width,"%.17g",_mp_arg(3 + 2*n));
             CImg<charT>::string(it,false,true).move_to(_str);
           }
         }
-        CImg(1,1,1,1,0).move_to(_str);
+        CImg<charT>(1,1,1,1,0).move_to(_str);
         CImg<charT> str = _str>'x';
         cimg_mp_func_run(str._data);
         return cimg::type<double>::nan();
@@ -28550,11 +29131,12 @@ namespace cimg_library {
       static double mp_s2v(_cimg_math_parser& mp) {
         const double *ptrs = &_mp_arg(2);
         const ulongT siz = (ulongT)mp.opcode[3];
-        longT ind = (longT)_mp_arg(4);
+        const double _ind = _mp_arg(4);
         const bool is_strict = (bool)_mp_arg(5);
         double val = cimg::type<double>::nan();
-        if (ind<0 || ind>=(longT)siz) return val;
-        if (!siz) return *ptrs>='0' && *ptrs<='9'?*ptrs - '0':val;
+        if (!siz) return _ind>-1. && _ind<1. && *ptrs>='0' && *ptrs<='9'?*ptrs - '0':val;
+        if (!(_ind>-1. && _ind<(double)siz)) return val;
+        const longT ind = (longT)_ind;
 
         CImg<charT> ss(siz + 1 - ind);
         ptrs+=1 + ind;
@@ -28566,14 +29148,14 @@ namespace cimg_library {
         const bool is_negative = *s=='-';
         if (is_negative || *s=='+') ++s;
         int err = 0;
-        char sep;
+        char sep, *endptr = 0;
         if (*s=='0' && (s[1]=='x' || s[1]=='X') &&
             ((s[2]>='0' && s[2]<='9') || (s[2]>='a' && s[2]<='f') || (s[2]>='A' && s[2]<='F'))) { // Hexadecimal number
-          val = (double)cimg::strtoll(s + 2,0,16);
-          err = 1;
+          val = (double)cimg::strtoll(s + 2,&endptr,16);
+          err = 1 + (endptr && *endptr!=0);
         } else if (*s=='0' && (s[1]=='b' || s[1]=='B') && (s[2]=='0' || s[2]=='1')) { // Binary number
-          val = (double)cimg::strtoll(s + 2,0,2);
-          err = 1;
+          val = (double)cimg::strtoll(s + 2,&endptr,2);
+          err = 1 + (endptr && *endptr!=0);
         } else if (*s>32) { // Decimal number
           err = cimg_sscanf(s,"%lf%c",&val,&sep);
 #if cimg_OS==2
@@ -29040,7 +29622,7 @@ namespace cimg_library {
             while (l<siz && ptr[l]) ++l;
             CImg<doubleT>(ptr,l,1,1,1,true).move_to(_str);
           } else { // Scalar argument -> number
-            it.assign(24);
+            it.assign(32);
             cimg_snprintf(it,it._width,"%.17g",_mp_arg(4 + 2*n));
             CImg<charT>::string(it,false,true).move_to(_str);
           }
@@ -29059,6 +29641,10 @@ namespace cimg_library {
           siz = (unsigned int)mp.opcode[2];
         while (siz-->0) mp.mem[ptrd++] = (double)*(ptrs++);
         return cimg::type<double>::nan();
+      }
+
+      static double mp_sub_add(_cimg_math_parser& mp) {
+        return _mp_arg(2) - _mp_arg(3) + _mp_arg(4);
       }
 
       static double mp_sub_div(_cimg_math_parser& mp) {
@@ -29198,12 +29784,15 @@ namespace cimg_library {
 
       static double mp_rand_int_0_N(_cimg_math_parser& mp) {
         const double range = _mp_arg(2);
+        if (!cimg::type<double>::is_finite(range)) return cimg::type<double>::nan();
         const int sgn = range>=0?1:-1;
         return sgn*mp._rand_int_0_N(range*sgn);
       }
 
       double _rand_int_m_M(const double arg0, const double arg1) {
         double _m = arg0, _M = arg1;
+        if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+          return cimg::type<double>::nan();
         if (_m>_M) cimg::swap(_m,_M);
         const cimg_int64
           m = cimg::type<cimg_int64>::cut(std::ceil(_m)),
@@ -29214,6 +29803,8 @@ namespace cimg_library {
 
       static double mp_rand_int_ext(_cimg_math_parser& mp) {
         double _m = _mp_arg(2), _M = _mp_arg(3);
+        if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+          return cimg::type<double>::nan();
         const bool include_min = (bool)_mp_arg(4), include_max = (bool)_mp_arg(5);
         if (_m>_M) cimg::swap(_m,_M);
         const cimg_int64
@@ -29565,7 +30156,7 @@ namespace cimg_library {
                                         "Mask vector (%lu values) and specified sprite geometry (%u,%u,%u,%u) "
                                         "(%lu values) do not match.",
                                         mp.imgin.pixel_type(),sizM,dx,dy,dz,dc,(ulongT)dx*dy*dz*dc);
-          const CImg<doubleT> M(&_mp_arg(18) + 1,dx,dy,dz,(unsigned int)(sizM/(dx*dy*dz)),true);
+          const CImg<doubleT> M(&_mp_arg(18) + 1,dx,dy,dz,(unsigned int)(sizM/((ulongT)dx*dy*dz)),true);
           D.draw_image(x,y,z,c,S,M,opacity,(float)_mp_arg(20));
         } else D.draw_image(x,y,z,c,S,opacity);
 
@@ -29622,8 +30213,8 @@ namespace cimg_library {
             while (still_equal && n--) still_equal = *(ptr2++)==value;
           return still_equal;
         } // Scalar==scalar
+        if (cimg::type<double>::is_nan(_mp_arg(2))) return cimg::type<double>::is_nan(_mp_arg(4));
         if (case_sensitive) return _mp_arg(2)==_mp_arg(4);
-        else if (cimg::type<double>::is_nan(_mp_arg(2))) return cimg::type<double>::is_nan(_mp_arg(4));
         return cimg::lowercase(_mp_arg(2))==cimg::lowercase(_mp_arg(4));
       }
 
@@ -29806,12 +30397,12 @@ namespace cimg_library {
         const unsigned int
           ptr = (unsigned int)mp.opcode[2] + 1,
           siz = (unsigned int)mp.opcode[3];
-        const int index = (int)_mp_arg(4);
-        if (index<0 || index>=(int)siz)
+        const double _index = _mp_arg(4);
+        if (!(_index>-1. && _index<(double)siz))
           throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Operator 'vector[ind]': "
-                                      "Invalid vector read at index [%d] (vector size = %u).",
-                                      mp.imgout.pixel_type(),index,siz);
-        return mp.mem[ptr + index];
+                                      "Invalid vector read at index [%g] (vector size = %u).",
+                                      mp.imgout.pixel_type(),_index,siz);
+        return mp.mem[ptr + (int)_index];
       }
 
       static double mp_vector_print(_cimg_math_parser& mp) {
@@ -29923,12 +30514,12 @@ namespace cimg_library {
         const unsigned int
           ptr = (unsigned int)mp.opcode[2] + 1,
           siz = (unsigned int)mp.opcode[3];
-        const int index = (int)_mp_arg(4);
-        if (index<0 || index>=(int)siz)
+        const double _index = _mp_arg(4);
+        if (!(_index>-1. && _index<(double)siz))
           throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Operator 'vector[ind]=': "
-                                      "Invalid vector write at index [%d] (vector size = %u).",
-                                      mp.imgout.pixel_type(),index,siz);
-        else mp.mem[ptr + index] = _mp_arg(1);
+                                      "Invalid vector write at index [%g] (vector size = %u).",
+                                      mp.imgout.pixel_type(),_index,siz);
+        else mp.mem[ptr + (int)_index] = _mp_arg(1);
         return _mp_arg(1);
       }
 
@@ -44435,91 +45026,139 @@ namespace cimg_library {
       if (is_empty() || (!sigma_x && !sigma_y && !sigma_z)) return *this;
       T edge_min, edge_max = guide.max_min(edge_min);
       if (edge_min==edge_max) return blur(sigma_x,sigma_y,sigma_z);
+
+      // Parameters of the memory-bounded strategy.
+      const float max_derived_sigma_r = 2;   // Never sample finer than sigma_r/2 along the value axis.
+      const unsigned int max_bins_r = 4096;  // Max number of bins along the value axis.
+      const double max_cells_ratio = 4;      // Max (spatial grid size)/(image size), with a floor.
+
+      const ulongT whd = (ulongT)_width*_height*_depth;
       const float
         edge_delta = (float)(edge_max - edge_min),
         _sigma_x = sigma_x>=0?sigma_x:-sigma_x*_width/100,
         _sigma_y = sigma_y>=0?sigma_y:-sigma_y*_height/100,
         _sigma_z = sigma_z>=0?sigma_z:-sigma_z*_depth/100,
-        _sigma_r = sigma_r>=0?sigma_r:-sigma_r*edge_delta/100,
-        _sampling_x = sampling_x?sampling_x:std::max(_sigma_x,1.f),
-        _sampling_y = sampling_y?sampling_y:std::max(_sigma_y,1.f),
-        _sampling_z = sampling_z?sampling_z:std::max(_sigma_z,1.f),
-        _sampling_r = sampling_r?sampling_r:std::max(_sigma_r,edge_delta/256),
-        derived_sigma_x = _sigma_x / _sampling_x,
-        derived_sigma_y = _sigma_y / _sampling_y,
-        derived_sigma_z = _sigma_z / _sampling_z,
-        derived_sigma_r = _sigma_r / _sampling_r;
-      const int
-        padding_x = (int)(2*derived_sigma_x) + 1,
-        padding_y = (int)(2*derived_sigma_y) + 1,
-        padding_z = (int)(2*derived_sigma_z) + 1,
-        padding_r = (int)(2*derived_sigma_r) + 1;
-      const unsigned int
-        bx = (unsigned int)((_width  - 1)/_sampling_x + 1 + 2*padding_x),
-        by = (unsigned int)((_height - 1)/_sampling_y + 1 + 2*padding_y),
-        bz = (unsigned int)((_depth  - 1)/_sampling_z + 1 + 2*padding_z),
-        br = (unsigned int)(edge_delta/_sampling_r + 1 + 2*padding_r);
-      if (bx>0 || by>0 || bz>0 || br>0) {
-        const bool is_3d = (_depth>1);
-        if (is_3d) { // 3D version of the algorithm
-          CImg<floatT> bgrid(bx,by,bz,br), bgridw(bx,by,bz,br);
-          cimg_forC(*this,c) {
-            const CImg<t> _guide = guide.get_shared_channel(c%guide._spectrum);
-            bgrid.fill(0); bgridw.fill(0);
-            cimg_forXYZ(*this,x,y,z) {
-              const T val = (*this)(x,y,z,c);
-              const float edge = (float)_guide(x,y,z);
-              const int
-                X = (int)cimg::round(x/_sampling_x) + padding_x,
-                Y = (int)cimg::round(y/_sampling_y) + padding_y,
-                Z = (int)cimg::round(z/_sampling_z) + padding_z,
-                R = (int)cimg::round((edge - edge_min)/_sampling_r) + padding_r;
-              bgrid(X,Y,Z,R)+=(float)val;
-              bgridw(X,Y,Z,R)+=1;
-            }
-            bgrid.blur(derived_sigma_x,derived_sigma_y,derived_sigma_z,true).deriche(derived_sigma_r,0,'c',false);
-            bgridw.blur(derived_sigma_x,derived_sigma_y,derived_sigma_z,true).deriche(derived_sigma_r,0,'c',false);
+        _sigma_r = sigma_r>=0?sigma_r:-sigma_r*edge_delta/100;
 
-            cimg_pragma_openmp(parallel for cimg_openmp_collapse(3) cimg_openmp_if_size(size(),4096))
-            cimg_forXYZ(*this,x,y,z) {
-              const float edge = (float)_guide(x,y,z);
+      // Spatial samplings (never finer than one pixel).
+      float
+        _sampling_x = std::max(sampling_x?sampling_x:_sigma_x,1.f),
+        _sampling_y = std::max(sampling_y?sampling_y:_sigma_y,1.f),
+        _sampling_z = std::max(sampling_z?sampling_z:_sigma_z,1.f);
+
+      // Sampling along the value axis (bounded below, to limit the number of bins).
+      float _sampling_r = sampling_r?sampling_r:std::max(_sigma_r,edge_delta/256);
+      _sampling_r = std::max(std::max(_sampling_r,_sigma_r/max_derived_sigma_r),edge_delta/max_bins_r);
+
+      // Size of one spatial layer of the grid. Coarsen the sampling if it is too large w.r.t. the image.
+      const double max_cells = std::max(max_cells_ratio*(double)whd,32768.);
+      float derived_sigma_x, derived_sigma_y, derived_sigma_z;
+      int padding_x, padding_y, padding_z;
+      unsigned int bx, by, bz;
+      for (;;) {
+        derived_sigma_x = _sigma_x/_sampling_x;
+        derived_sigma_y = _sigma_y/_sampling_y;
+        derived_sigma_z = _depth>1?_sigma_z/_sampling_z:0.f;
+        padding_x = (int)(2*derived_sigma_x) + 1;
+        padding_y = (int)(2*derived_sigma_y) + 1;
+        padding_z = _depth>1?(int)(2*derived_sigma_z) + 1:0;
+        bx = (unsigned int)((_width - 1)/_sampling_x + 1 + 2*padding_x);
+        by = (unsigned int)((_height - 1)/_sampling_y + 1 + 2*padding_y);
+        bz = _depth>1?(unsigned int)((_depth - 1)/_sampling_z + 1 + 2*padding_z):1U;
+        if ((double)bx*by*bz<=max_cells) break;
+        _sampling_x*=1.25f; _sampling_y*=1.25f; _sampling_z*=1.25f;
+      }
+
+      // Gaussian weights along the value axis, truncated at 3*sigma (in bins).
+      const float derived_sigma_r = _sigma_r/_sampling_r;
+      const int m = (int)std::ceil(3*derived_sigma_r);
+      CImg<floatT> wr(m + 1);
+      cimg_forX(wr,d)
+        wr[d] = derived_sigma_r>0?(float)std::exp(-(double)d*d/(2.*derived_sigma_r*derived_sigma_r)):(d==0?1.f:0.f);
+
+      // Bins 0..nb-1 along the value axis. Pixels are bucketed by floor(t), t=(edge-edge_min)/sampling_r,
+      // in buckets 0..nb-2 (so that bin floor(t)+1 always exists).
+      const int nb = (int)(edge_delta/_sampling_r) + 2;
+      const ulongT cs = (ulongT)bx*by*bz;                  // Size of one layer channel.
+      CImg<ulongT> order(whd), hist(nb), pos;              // Pixel offsets sorted by bucket.
+      CImg<floatT> tsorted(whd), vsorted(whd);             // Sorted t-values and channel values.
+      CImg<floatT> Oprev(bx,by,bz,2), Ocur(bx,by,bz,2);    // Only two dense layers in memory.
+      int last_gc = -1;
+
+      cimg_forC(*this,c) {
+        const int gc = c%guide._spectrum;
+        const CImg<t> _guide = guide.get_shared_channel(gc);
+
+        if (gc!=last_gc) { // (Re)build buckets (counting sort, stable) when the guide channel changes.
+          last_gc = gc;
+          const t *const pg = _guide._data;
+          hist.fill(0);
+          for (ulongT o = 0; o<whd; ++o) {
+            float tt = ((float)pg[o] - (float)edge_min)/_sampling_r; if (!(tt>0)) tt = 0;
+            ++hist[std::min((int)tt,nb - 2) + 1];
+          }
+          for (int b = 1; b<nb; ++b) hist[b]+=hist[b - 1];  // Bucket b = [hist[b],hist[b+1]).
+          pos = hist;
+          for (ulongT o = 0; o<whd; ++o) {
+            float tt = ((float)pg[o] - (float)edge_min)/_sampling_r; if (!(tt>0)) tt = 0;
+            const ulongT p = pos[std::min((int)tt,nb - 2)]++;
+            order[p] = o; tsorted[p] = tt;
+          }
+        }
+
+        T *const ptrd = data(0,0,0,c);
+        for (ulongT p = 0; p<whd; ++p) vsorted[p] = (float)ptrd[order[p]];
+
+        for (int k = 0; k<nb; ++k) {
+          const bool
+            has_prev = k>=1 && hist[k]>hist[k - 1],          // Bucket k-1 non-empty.
+            has_cur = k<=nb - 2 && hist[k + 1]>hist[k];      // Bucket k non-empty.
+
+          if (has_prev || has_cur) { // Build output layer k.
+            Ocur.fill(0);
+            float *const pO = Ocur._data;
+            const int bmax = std::min(nb - 2,k + m);
+            for (int b = std::max(0,k - m - 1); b<=bmax; ++b)
+              for (ulongT p = hist[b]; p<hist[b + 1]; ++p) {
+                const int s = b + (tsorted[p] - b>=0.5f?1:0), d = cimg::abs(s - k);  // Splat bin, distance.
+                if (d>m) continue;
+                const ulongT o = order[p];
+                const unsigned int
+                  x = (unsigned int)(o%_width),
+                  y = (unsigned int)((o/_width)%_height),
+                  z = (unsigned int)(o/((ulongT)_width*_height));
+                const ulongT
+                  X = (ulongT)((int)cimg::round(x/_sampling_x) + padding_x),
+                  Y = (ulongT)((int)cimg::round(y/_sampling_y) + padding_y),
+                  Z = (ulongT)((int)cimg::round(z/_sampling_z) + padding_z),
+                  off = X + (ulongT)bx*(Y + (ulongT)by*Z);
+                pO[off]+=wr[d]*vsorted[p];
+                pO[off + cs]+=wr[d];
+              }
+            Ocur.blur(derived_sigma_x,derived_sigma_y,derived_sigma_z,true);
+          }
+
+          if (has_prev) { // Slice pixels of bucket k-1, between layers k-1 (Oprev) and k (Ocur).
+            const int b = k - 1;
+            const longT p0 = (longT)hist[b], p1 = (longT)hist[b + 1];
+            cimg_pragma_openmp(parallel for cimg_openmp_if(p1 - p0>=1024))
+            for (longT p = p0; p<p1; ++p) {
+              const ulongT o = order[p];
+              const unsigned int
+                x = (unsigned int)(o%_width),
+                y = (unsigned int)((o/_width)%_height),
+                z = (unsigned int)(o/((ulongT)_width*_height));
               const float
+                f = std::min(tsorted[p] - b,1.f),
                 X = x/_sampling_x + padding_x,
                 Y = y/_sampling_y + padding_y,
                 Z = z/_sampling_z + padding_z,
-                R = (edge - edge_min)/_sampling_r + padding_r;
-              const float bval0 = bgrid._linear_atXYZC(X,Y,Z,R), bval1 = bgridw._linear_atXYZC(X,Y,Z,R);
-              (*this)(x,y,z,c) = (T)(bval0/bval1);
+                v0 = (1 - f)*Oprev._linear_atXYZ(X,Y,Z,0) + f*Ocur._linear_atXYZ(X,Y,Z,0),
+                v1 = (1 - f)*Oprev._linear_atXYZ(X,Y,Z,1) + f*Ocur._linear_atXYZ(X,Y,Z,1);
+              ptrd[o] = v1>0?(T)(v0/v1):(T)vsorted[p];
             }
           }
-        } else { // 2D version of the algorithm
-          CImg<floatT> bgrid(bx,by,br,2);
-          cimg_forC(*this,c) {
-            const CImg<t> _guide = guide.get_shared_channel(c%guide._spectrum);
-            bgrid.fill(0);
-            cimg_forXY(*this,x,y) {
-              const T val = (*this)(x,y,c);
-              const float edge = (float)_guide(x,y);
-              const int
-                X = (int)cimg::round(x/_sampling_x) + padding_x,
-                Y = (int)cimg::round(y/_sampling_y) + padding_y,
-                R = (int)cimg::round((edge - edge_min)/_sampling_r) + padding_r;
-              bgrid(X,Y,R,0)+=(float)val;
-              bgrid(X,Y,R,1)+=1;
-            }
-            bgrid.blur(derived_sigma_x,derived_sigma_y,0,true).blur(0,0,derived_sigma_r,false);
-
-            cimg_pragma_openmp(parallel for cimg_openmp_collapse(2) cimg_openmp_if_size(size(),4096))
-            cimg_forXY(*this,x,y) {
-              const float edge = (float)_guide(x,y);
-              const float
-                X = x/_sampling_x + padding_x,
-                Y = y/_sampling_y + padding_y,
-                R = (edge - edge_min)/_sampling_r + padding_r;
-              const float bval0 = bgrid._linear_atXYZ(X,Y,R,0), bval1 = bgrid._linear_atXYZ(X,Y,R,1);
-              (*this)(x,y,c) = (T)(bval0/bval1);
-            }
-          }
+          Oprev.swap(Ocur);
         }
       }
       return *this;

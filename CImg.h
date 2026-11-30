@@ -17240,7 +17240,8 @@ namespace cimg_library {
                 _cimg_mp_return(arg1);
               }
 
-              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c && !is_const_vector_slot(arg1)) { // Scalar variable: (s) = scalar
+              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c &&
+                  !is_const_vector_slot(arg1)) { // Scalar variable: (s) = scalar
                 _cimg_mp_check_type(arg2,2,1,0);
                 if (arg1!=arg2) {
                   is_sth = code.size()>0;
@@ -22954,8 +22955,10 @@ namespace cimg_library {
                 p1 = size(arg1);
                 _cimg_mp_check_type(arg2,2,p1?2:1,p1);
                 const bool
-                  is_const1 = is_const_scalar(arg1) || is_const_vector_slot(arg1) || (ref[0]==1 && is_const_vector_slot(ref[1])),
-                  is_const2 = is_const_scalar(arg2) || is_const_vector_slot(arg2) || (ref[7]==1 && is_const_vector_slot(ref[8]));
+                  is_const1 = is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                    (ref[0]==1 && is_const_vector_slot(ref[1])),
+                  is_const2 = is_const_scalar(arg2) || is_const_vector_slot(arg2) ||
+                    (ref[7]==1 && is_const_vector_slot(ref[8]));
                 if (is_const1 || is_const2) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
@@ -29766,12 +29769,15 @@ namespace cimg_library {
 
       static double mp_rand_int_0_N(_cimg_math_parser& mp) {
         const double range = _mp_arg(2);
+        if (!cimg::type<double>::is_finite(range)) return cimg::type<double>::nan();
         const int sgn = range>=0?1:-1;
         return sgn*mp._rand_int_0_N(range*sgn);
       }
 
       double _rand_int_m_M(const double arg0, const double arg1) {
         double _m = arg0, _M = arg1;
+        if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+          return cimg::type<double>::nan();
         if (_m>_M) cimg::swap(_m,_M);
         const cimg_int64
           m = cimg::type<cimg_int64>::cut(std::ceil(_m)),
@@ -29782,6 +29788,8 @@ namespace cimg_library {
 
       static double mp_rand_int_ext(_cimg_math_parser& mp) {
         double _m = _mp_arg(2), _M = _mp_arg(3);
+        if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+          return cimg::type<double>::nan();
         const bool include_min = (bool)_mp_arg(4), include_max = (bool)_mp_arg(5);
         if (_m>_M) cimg::swap(_m,_M);
         const cimg_int64

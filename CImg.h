@@ -18842,9 +18842,16 @@ namespace cimg_library {
                   (is_comp_scalar(arg1) || is_comp_vector(arg1))) { // Spot 'abs(maxabs())' and 'abs(minabs())' cases
                 CImg<ulongT> &pop = code.back();
                 op = (mp_func)*pop;
-                if (pop[1]==arg1) {
-                  if (op==mp_maxabs) { pop[0] = (ulongT)mp_absmaxabs; _cimg_mp_return(pop[1]); }
-                  else if (op==mp_minabs) { pop[0] = (ulongT)mp_absminabs; _cimg_mp_return(pop[1]); }
+                if (pop[1]==arg1 && (op==mp_maxabs || op==mp_minabs)) {
+                  is_sth = true;
+                  const unsigned int arg1_end = arg1 + size(arg1);
+                  for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                    for (unsigned int k = 1; k<code[i].size(); ++k)
+                      if (code[i][k]>=arg1 && code[i][k]<=arg1_end) { is_sth = false; break; }
+                  if (is_sth) {
+                    pop[0] = (ulongT)(op==mp_maxabs?mp_absmaxabs:mp_absminabs);
+                    _cimg_mp_return(pop[1]);
+                  }
                 }
               }
               if (is_vector(arg1)) _cimg_mp_vector1(abs,arg1);
@@ -21454,12 +21461,18 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               if (is_const_scalar(arg1)) _cimg_mp_const_scalar(std::log(mem[arg1]));
 
-              is_sth = code.size()>0;
+              is_sth = code.size()>p3;
               CImg<ulongT> &pop = is_sth?code.back():CImg<ulongT>::empty();
               mp_func fn = (mp_func)(pop?pop[0]:0);
+              if (is_sth) {
+                const unsigned int arg1_end = arg1 + size(arg1);
+                for (unsigned int i = p3; is_sth && i<code.size() - 1; ++i)
+                  for (unsigned int k = 1; k<code[i].size(); ++k)
+                    if (code[i][k]>=arg1 && code[i][k]<=arg1_end) { is_sth = false; break; }
+              }
 
               if (is_vector(arg1)) { // Vector-valued result
-                if (code.size()>p3 && is_comp_vector(arg1) && // Spot case 'log(1 + X)'
+                if (is_sth && is_comp_vector(arg1) && // Spot case 'log(1 + X)'
                     fn==mp_vector_increment && pop[1]==arg1) {
                   pop[0] = (ulongT)mp_vector_log1p;
                   _cimg_mp_return(arg1);
@@ -21468,7 +21481,7 @@ namespace cimg_library {
               }
 
               // Scalar result.
-              if (code.size()>p3 && is_comp_scalar(arg1) && // Spot case 'log(1 + x)'
+              if (is_sth && is_comp_scalar(arg1) && // Spot case 'log(1 + x)'
                   fn==mp_increment && pop[1]==arg1) {
                 pop[0] = (ulongT)mp_log1p;
                 _cimg_mp_return(arg1);

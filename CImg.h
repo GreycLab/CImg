@@ -17554,6 +17554,7 @@ namespace cimg_library {
             if (is_const_scalar(arg1) && is_const_scalar(arg2))
               _cimg_mp_const_scalar(mem[arg1] || mem[arg2]);
             if (!arg1) _cimg_mp_scalar1(bool,arg2);
+            if (is_const_scalar(arg2) && mem[arg2] && code._width==p2) _cimg_mp_return(1);
             if (!arg2 && code._width==p2) _cimg_mp_scalar1(bool,arg1);
             pos = scalar();
             CImg<ulongT>::vector((ulongT)mp_logical_or,pos,arg1,arg2,code._width - p2).move_to(code,p2);
@@ -17574,6 +17575,7 @@ namespace cimg_library {
               _cimg_mp_const_scalar(mem[arg1] && mem[arg2]);
             if (is_const_scalar(arg1) && mem[arg1]) _cimg_mp_scalar1(bool,arg2);
             if (is_const_scalar(arg2) && mem[arg2] && code._width==p2) _cimg_mp_scalar1(bool,arg1);
+            if (!arg2 && code._width==p2) _cimg_mp_return(0);
             pos = scalar();
             CImg<ulongT>::vector((ulongT)mp_logical_and,pos,arg1,arg2,code._width - p2).
               move_to(code,p2);
@@ -17724,10 +17726,13 @@ namespace cimg_library {
               if (is_add) {
                 if (arg1==1) _cimg_mp_vector1(increment,arg2);
                 if (arg2==1) _cimg_mp_vector1(increment,arg1);
+                if (arg1==11) _cimg_mp_vector1(decrement,arg2);
+                if (arg2==11) _cimg_mp_vector1(decrement,arg1);
                 _cimg_mp_vector2(add,arg1,arg2);
               } else {
                 if (!arg1) _cimg_mp_vector1(minus,arg2);
                 if (arg2==1) _cimg_mp_vector1(decrement,arg1);
+                if (arg2==11) _cimg_mp_vector1(increment,arg1);
                 _cimg_mp_vector2(sub,arg1,arg2);
               }
             }
@@ -17887,9 +17892,12 @@ namespace cimg_library {
             if (is_add) {
               if (arg2==1) _cimg_mp_scalar1(increment,arg1);
               if (arg1==1) _cimg_mp_scalar1(increment,arg2);
+              if (arg2==11) _cimg_mp_scalar1(decrement,arg1);
+              if (arg1==11) _cimg_mp_scalar1(decrement,arg2);
               _cimg_mp_scalar2(add,arg1,arg2);
             } else {
               if (arg2==1) _cimg_mp_scalar1(decrement,arg1);
+              if (arg2==11) _cimg_mp_scalar1(increment,arg1);
               _cimg_mp_scalar2(sub,arg1,arg2);
             }
           }
@@ -18257,6 +18265,7 @@ namespace cimg_library {
               _cimg_mp_vector2(pow,arg1,arg2);
             }
             if (is_const_scalar(arg1) && is_const_scalar(arg2)) _cimg_mp_const_scalar(std::pow(mem[arg1],mem[arg2]));
+            if (arg1==1) _cimg_mp_return(1);
             switch (arg2) {
             case 0 : _cimg_mp_return(1);
             case 2 : _cimg_mp_scalar1(sqr,arg1);
@@ -19113,7 +19122,10 @@ namespace cimg_library {
               _cimg_mp_op("Function 'cabs()'");
               arg1 = compile(ss5,se1,depth1,0,block_flags);
               _cimg_mp_check_type(arg1,0,3,2);
-              if (is_scalar(arg1)) _cimg_mp_scalar2(complex_abs,arg1,0);
+              if (is_scalar(arg1)) {
+                if (is_const_scalar(arg1)) _cimg_mp_const_scalar(cimg::abs(mem[arg1]));
+                _cimg_mp_scalar2(complex_abs,arg1,0);
+              }
               _cimg_mp_scalar2(complex_abs,arg1 + 1,arg1 + 2);
             }
 
@@ -19121,7 +19133,10 @@ namespace cimg_library {
               _cimg_mp_op("Function 'carg()'");
               arg1 = compile(ss5,se1,depth1,0,block_flags);
               _cimg_mp_check_type(arg1,0,3,2);
-              if (is_scalar(arg1)) _cimg_mp_scalar2(atan2,0,arg1);
+              if (is_scalar(arg1)) {
+                if (is_const_scalar(arg1)) _cimg_mp_const_scalar(std::atan2(0.,mem[arg1]));
+                _cimg_mp_scalar2(atan2,0,arg1);
+              }
               _cimg_mp_scalar2(atan2,arg1 + 2,arg1 + 1);
             }
 

@@ -19320,7 +19320,7 @@ namespace cimg_library {
                 ysize = opcode[28]==~0U?(hI - 1)/ystride + 1:(unsigned int)mem[opcode[28]],
                 zsize = opcode[29]==~0U?(dI - 1)/zstride + 1:(unsigned int)mem[opcode[29]];
 
-              if (wI*hI*dI*sI!=size(opcode[2])) {
+              if ((double)wI*hI*dI*sI!=size(opcode[2])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Specified input size (%ux%ux%ux%u = %u) does "
@@ -19329,7 +19329,7 @@ namespace cimg_library {
                                             wI,hI,dI,sI,wI*hI*dI*sI,size(opcode[2]),
                                             s0);
               }
-              if (wK*hK*dK*sK!=size(opcode[7])) {
+              if ((double)wK*hK*dK*sK!=size(opcode[7])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Specified kernel size (%ux%ux%ux%u = %u) does "
@@ -19341,7 +19341,7 @@ namespace cimg_library {
               arg2 = !channel_mode?sI*sK:channel_mode==1?std::max(sI,sK):
                 channel_mode==2?std::max(sI,sK)/std::min(sI,sK):1U;
 
-              opcode[1] = pos = vector(xsize*ysize*zsize*arg2);
+              opcode[1] = pos = vector(check_size(xsize,ysize,zsize,arg2));
               opcode[3] = (ulongT)wI;
               opcode[4] = (ulongT)hI;
               opcode[5] = (ulongT)dI;
@@ -19564,7 +19564,7 @@ namespace cimg_library {
                   if (opcode[7]==(ulongT)~0U) opcode[7] = (ulongT)img._spectrum;
                 }
 
-                pos = vector((unsigned int)(opcode[4]*opcode[5]*opcode[6]*opcode[7]));
+                pos = vector(check_size(opcode[4],opcode[5],opcode[6],opcode[7]));
                 add_opcode(mp_image_crop,
                            pos,p1, // 1-2: res,#ind
                            *opcode,opcode[1],opcode[2],opcode[3], // 3-6: x,y,z,c
@@ -19634,7 +19634,7 @@ namespace cimg_library {
                 arg3 = (unsigned int)opcode[2];
                 arg4 = (unsigned int)opcode[3];
                 arg5 = (unsigned int)opcode[4];
-                if (arg2*arg3*arg4*arg5!=p1) {
+                if ((double)arg2*arg3*arg4*arg5!=p1) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
@@ -19660,7 +19660,7 @@ namespace cimg_library {
                 } else opcode[12] = opcode[4];
                 _cimg_mp_check_type((unsigned int)opcode[13],arg1 + 4,1,0);
 
-                pos = vector((unsigned int)(opcode[9]*opcode[10]*opcode[11]*opcode[12]));
+                pos = vector(check_size(opcode[9],opcode[10],opcode[11],opcode[12]));
                 add_opcode(mp_vector_crop_ext,
                            pos,*opcode, // 1-2: res,S
                            opcode[1],opcode[2],opcode[3],opcode[4], // 3-6: w,h,d,s
@@ -20013,7 +20013,7 @@ namespace cimg_library {
               }
               (l_opcode>'y').move_to(opcode);
               arg1 = opcode._height - 3;
-              pos = vector(arg1*arg1);
+              pos = vector(check_size(arg1,arg1));
               opcode[1] = pos;
               opcode[2] = arg1;
               opcode.move_to(code);
@@ -20370,7 +20370,7 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               _cimg_mp_check_matrix_square(arg1,1);
               p1 = (unsigned int)cimg::round(std::sqrt((float)size(arg1)));
-              pos = vector((p1 + 1)*p1);
+              pos = vector(check_size(p1 + 1,p1));
               add_opcode(mp_matrix_eigen,pos,arg1,p1);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -20564,6 +20564,7 @@ namespace cimg_library {
                 }
               }
 
+              check_size(arg2,arg3,arg4,arg5);
               p2 = arg2*arg3*arg4; // whd
               p3 = p2*arg5; // whds
 
@@ -20593,7 +20594,7 @@ namespace cimg_library {
               arg1 = compile(ss4,se1,depth1,0,block_flags);
               _cimg_mp_check_const_scalar(arg1,1,3);
               p1 = (unsigned int)mem[arg1];
-              pos = vector(p1*p1);
+              pos = vector(check_size(p1,p1));
               add_opcode(mp_eye,pos,p1);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -21761,7 +21762,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg3)._data,s0);
               }
-              pos = vector(wS*wD);
+              pos = vector(check_size(wS,wD));
               add_opcode(mp_mproj,pos,arg1,wS,hS,arg3,wD,arg5,arg6,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -21799,7 +21800,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg2)._data,p3,s0);
               }
-              pos = vector(arg4*p3);
+              pos = vector(check_size(arg4,p3));
               add_opcode(mp_matrix_mul,pos,arg1,arg2,arg4,arg5,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -22084,7 +22085,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,p2,s0);
               }
-              pos = vector((p2 + p3)*(arg3?std::min(p2,p3):p3)); // Size of output
+              pos = vector(check_size(p2 + p3,arg3?std::min(p2,p3):p3)); // Size of output
               add_opcode(mp_matrix_qr,pos,arg1,p2,p3,arg3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -22290,7 +22291,7 @@ namespace cimg_library {
                   arg3 = (unsigned int)mem[opcode[2]]; opcode[2] = arg3;
                   arg4 = (unsigned int)mem[opcode[3]]; opcode[3] = arg4;
                   arg5 = (unsigned int)mem[opcode[4]]; opcode[4] = arg5;
-                  if (arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
+                  if ((double)arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
                     _cimg_mp_strerr;
                     throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                                 "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
@@ -22305,7 +22306,7 @@ namespace cimg_library {
                   if (arg2==opcode[1] && arg3==opcode[2] && arg4==opcode[3] && arg5==opcode[4]) // Particular case: copy
                     pos = copy(arg1);
                   else {
-                    pos = vector(arg2*arg3*arg4*arg5);
+                    pos = vector(check_size(arg2,arg3,arg4,arg5));
                     opcode.resize(1,18,1,1,0,0,0,1);
                     opcode[0] = (ulongT)mp_vector_resize_ext;
                     opcode[1] = (ulongT)pos;
@@ -22681,7 +22682,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,s_type(arg2)._data,p3,s0);
               }
-              pos = vector(arg6*p3);
+              pos = vector(check_size(arg6,p3));
               add_opcode(mp_solve,pos,arg1,arg2,arg6,arg5,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -22898,7 +22899,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             s_type(arg1)._data,p2,s0);
               }
-              pos = vector(p1 + p2 + p2*p2);
+              pos = vector(check_size(p2,p3 + p2 + 1));
               add_opcode(mp_matrix_svd,pos,arg1,p2,p3);
               return_comp = true;
               _cimg_mp_return(pos);
@@ -23356,7 +23357,7 @@ namespace cimg_library {
                                             pixel_type(),_cimg_mp_calling_function,s_op,
                                             std::max(p2,1U),arg3,arg4,arg5,arg6,arg3*arg4*arg5*arg6);
               }
-              pos = vector(arg3*arg4*arg5*(unsigned int)opcode[4]);
+              pos = vector(check_size(arg3,arg4,arg5,(unsigned int)opcode[4]));
               opcode.resize(1,15,1,1,0,0,0,1);
               opcode[0] = (ulongT)mp_warp;
               opcode[1] = (ulongT)pos;
@@ -24545,6 +24546,28 @@ namespace cimg_library {
       // Return size of specified value (0: scalar, N>0: vectorN).
       unsigned int size(const unsigned int arg) const {
         return is_scalar(arg)?0U:memtype[arg] - 1U;
+      }
+
+      // Check if an image/vector of specified size can be safely allocated in parser memory.
+      unsigned int check_size(const ulongT w, const ulongT h=1, const ulongT d=1, const ulongT s=1) {
+        const double siz = (double)w*h*d*s;
+        if (siz>cimg::type<intT>::max() - 2) {
+          CImg<charT> err;
+          if (ss_op) cimg::strellipsize(CImg<charT>::string(ss_op).move_to(err),64);
+          if (h==1 && d==1 && s==1)
+            throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                        "CImg<%s>::%s: %s%s Specified size (%.0f) is too large%s%s%s.",
+                                        pixel_type(),_cimg_mp_calling_function,
+                                        s_op?s_op:"",s_op && *s_op?":":"",
+                                        siz,err?", in expression '":"",err?err._data:"",err?"'":"");
+          throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                      "CImg<%s>::%s: %s%s Specified size (%.0fx%.0fx%.0fx%.0f) is too large%s%s%s.",
+                                      pixel_type(),_cimg_mp_calling_function,
+                                      s_op?s_op:"",s_op && *s_op?":":"",
+                                      (double)w,(double)h,(double)d,(double)s,
+                                      err?", in expression '":"",err?err._data:"",err?"'":"");
+        }
+        return (unsigned int)siz;
       }
 
       // Check if a memory slot is a positive integer constant scalar value.

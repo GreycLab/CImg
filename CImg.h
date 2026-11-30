@@ -16717,6 +16717,14 @@ namespace cimg_library {
                   arg1 = compile(ss,s1,depth1,0,block_flags); // Variable does not exist -> error (or built-in)
                 if (is_scalar(arg1))
                   compile(ss,ve1 + 1,depth1,0,block_flags); // Variable is not a vector -> error
+                if (is_const_vector_slot(arg1)) {
+                  cimg::strellipsize(variable_name,64);
+                  _cimg_mp_strerr;
+                  throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                              "CImg<%s>::%s: %s: Invalid const lvalue '%s', "
+                                              "in expression '%s'.",
+                                              pixel_type(),_cimg_mp_calling_function,s_op,variable_name._data,s0);
+                }
 
                 arg2 = compile(++s0,ve1,depth1,0,block_flags); // Index
                 p3 = code.size();
@@ -17052,7 +17060,7 @@ namespace cimg_library {
               p3 = code.size();
               arg2 = compile(s + 1,se,depth1,0,block_flags); // Value to assign
 
-              if (*ref==1) { // Vector value (scalar): (V[k]) = scalar
+              if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): (V[k]) = scalar
                 _cimg_mp_check_type(arg2,2,1,0);
                 arg3 = ref[1]; // Vector slot
                 arg4 = ref[2]; // Index
@@ -17172,7 +17180,7 @@ namespace cimg_library {
                 _cimg_mp_return(arg2);
               }
 
-              if (is_vector(arg1)) { // Vector variable: (V) = value
+              if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: (V) = value
                 _cimg_mp_check_type(arg2,2,3,size(arg1));
                 if (is_vector(arg2)) { // From vector
                   if (arg1!=arg2) {
@@ -17232,7 +17240,7 @@ namespace cimg_library {
                 _cimg_mp_return(arg1);
               }
 
-              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c) { // Scalar variable: (s) = scalar
+              if (is_reserved(arg1) && arg1>_cimg_mp_slot_c && !is_const_vector_slot(arg1)) { // Scalar variable: (s) = scalar
                 _cimg_mp_check_type(arg2,2,1,0);
                 if (arg1!=arg2) {
                   is_sth = code.size()>0;
@@ -17270,7 +17278,8 @@ namespace cimg_library {
                                         "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                         "in expression '%s'.",
                                         pixel_type(),_cimg_mp_calling_function,s_op,
-                                        arg1!=~0U && is_const_scalar(arg1)?"const ":"",
+                                        (arg1!=~0U && (is_const_scalar(arg1) || is_const_vector_slot(arg1))) ||
+                                        (ref && *ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                         variable_name._data,s0);
           }
         }
@@ -17298,6 +17307,17 @@ namespace cimg_library {
             arg2 = compile(s + 1,se,depth1,0,block_flags); // Right operand
             _cimg_mp_check_type(arg1,1,2,2);
             _cimg_mp_check_type(arg2,2,3,2);
+            if (!*ref && is_const_vector_slot(arg1)) {
+              variable_name.assign(ss,(unsigned int)(ps - ss)).back() = 0;
+              cimg::strpare(variable_name,false,true);
+              cimg::strellipsize(variable_name,64);
+              _cimg_mp_strerr;
+              throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                          "CImg<%s>::%s: %s: Invalid const lvalue '%s', "
+                                          "in expression '%s'.",
+                                          pixel_type(),_cimg_mp_calling_function,s_op,
+                                          variable_name._data,s0);
+            }
             if (is_vector(arg2)) { // Complex **= complex
               if (*ps=='*') add_opcode(mp_complex_mul,arg1,arg1,arg2);
               else if (*ps=='/') add_opcode(mp_complex_div_vv,arg1,arg1,arg2);
@@ -17407,7 +17427,8 @@ namespace cimg_library {
             arg2 = compile(s + 1,se,depth1,0,block_flags); // Value to apply
 
             // Check for particular case to be simplified.
-            if ((*ref || is_vector(arg1) || is_reserved(arg1)) &&
+            if (((*ref && (*ref!=1 || !is_const_vector_slot(ref[1]))) ||
+                 ((is_vector(arg1) || (is_reserved(arg1) && is_scalar(arg1))) && !is_const_vector_slot(arg1))) &&
                 (((op==mp_self_add || op==mp_self_sub) && !arg2) ||
                  ((op==mp_self_mul || op==mp_self_div || op==mp_self_pow) && arg2==1))) {
               if (*ref && p_ref) std::memcpy(p_ref,ref,siz_ref);
@@ -17419,7 +17440,7 @@ namespace cimg_library {
               _cimg_mp_return(arg1);
             }
 
-            if (*ref==1) { // Vector value (scalar): V[k] += scalar
+            if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): V[k] += scalar
               _cimg_mp_check_type(arg2,2,1,0);
               arg3 = ref[1]; // Vector slot
               arg4 = ref[2]; // Index
@@ -17486,14 +17507,14 @@ namespace cimg_library {
               _cimg_mp_return(arg1);
             }
 
-            if (is_vector(arg1)) { // Vector variable: V += value
+            if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: V += value
               _cimg_mp_check_type(arg2,2,3,size(arg1));
               _cimg_mp_self_vector2(is_scalar(arg2)?op_s:op_v,arg1,arg2);
               return_comp = false;
               _cimg_mp_return(arg1);
             }
 
-            if (is_reserved(arg1)) { // Scalar variable: s += scalar
+            if (is_reserved(arg1) && is_scalar(arg1) && !is_const_vector_slot(arg1)) { // Scalar variable: s += scalar
               _cimg_mp_check_type(arg2,2,1,0);
               add_opcode(op,arg1,arg2);
               return_comp = false;
@@ -17508,7 +17529,8 @@ namespace cimg_library {
                                         "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                         "in expression '%s'.",
                                         pixel_type(),_cimg_mp_calling_function,s_op,
-                                        is_const_scalar(arg1)?"const ":"",
+                                        is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                                        (*ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                         variable_name._data,s0);
           }
         }
@@ -18317,7 +18339,7 @@ namespace cimg_library {
 
           pos = is_sth?arg1:copy(arg1); // Determine return index, depending on pre/post action
 
-          if (*ref==1) { // Vector value (scalar): V[k]++
+          if (*ref==1 && !is_const_vector_slot(ref[1])) { // Vector value (scalar): V[k]++
             arg3 = ref[1]; // Vector slot
             arg4 = ref[2]; // Index
             if (is_sth && p_ref) std::memcpy(p_ref,ref,ref._width*sizeof(unsigned int));
@@ -18379,13 +18401,13 @@ namespace cimg_library {
             _cimg_mp_return(pos);
           }
 
-          if (is_vector(arg1)) { // Vector variable: V++
+          if (is_vector(arg1) && !is_const_vector_slot(arg1)) { // Vector variable: V++
             _cimg_mp_self_vector1(op==mp_self_increment?mp_self_vector_increment:mp_self_vector_decrement,arg1);
             if (is_sth) return_comp = false;
             _cimg_mp_return(pos);
           }
 
-          if (is_reserved(arg1)) { // Scalar variable: s++
+          if (is_reserved(arg1) && is_scalar(arg1) && !is_const_vector_slot(arg1)) { // Scalar variable: s++
             add_opcode(op,arg1);
             if (is_sth) return_comp = false;
             _cimg_mp_return(pos);
@@ -18401,7 +18423,8 @@ namespace cimg_library {
                                       "CImg<%s>::%s: %s: Invalid %slvalue '%s', "
                                       "in expression '%s'.",
                                       pixel_type(),_cimg_mp_calling_function,s_op,
-                                      is_const_scalar(arg1)?"const ":"",
+                                      is_const_scalar(arg1) || is_const_vector_slot(arg1) ||
+                                      (*ref==1 && is_const_vector_slot(ref[1]))?"const ":"",
                                       variable_name._data,s0);
         }
 
@@ -22930,13 +22953,16 @@ namespace cimg_library {
                 arg2 = compile(++s1,se1,depth1,ref._data + 7,block_flags);
                 p1 = size(arg1);
                 _cimg_mp_check_type(arg2,2,p1?2:1,p1);
-                if (is_const_scalar(arg1) || is_const_scalar(arg2)) {
+                const bool
+                  is_const1 = is_const_scalar(arg1) || is_const_vector_slot(arg1) || (ref[0]==1 && is_const_vector_slot(ref[1])),
+                  is_const2 = is_const_scalar(arg2) || is_const_vector_slot(arg2) || (ref[7]==1 && is_const_vector_slot(ref[8]));
+                if (is_const1 || is_const2) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: %s argument cannot be a constant, "
                                               "in expression '%s'.",
                                               pixel_type(),_cimg_mp_calling_function,s_op,
-                                              is_const_scalar(arg1)?"First":"Second",s0);
+                                              is_const1?"First":"Second",s0);
                 }
                 add_opcode(mp_swap,arg1,arg2,p1);
 
@@ -24511,6 +24537,12 @@ namespace cimg_library {
         bool is_tmp = true;
         while (siz-->0) if (*(ptr++)) { is_tmp = false; break; }
         return is_tmp;
+      }
+
+      // Return true if specified pos belongs to vectors '_0' or '_1'.
+      bool is_const_vector_slot(const unsigned int pos) {
+        return (_0_index!=~0U && pos>=_0_index && pos<=_0_index + size(_0_index)) ||
+               (_1_index!=~0U && pos>=_1_index && pos<=_1_index + size(_1_index));
       }
 
       // Return true if specified scalar value is a (temporary) computational value.

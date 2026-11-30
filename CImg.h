@@ -19349,19 +19349,19 @@ namespace cimg_library {
               if ((double)wI*hI*dI*sI!=size(opcode[2])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
-                                            "CImg<%s>::%s: %s: Specified input size (%ux%ux%ux%u = %u) does "
+                                            "CImg<%s>::%s: %s: Specified input size (%ux%ux%ux%u = %.0f) does "
                                             "not match size of input variable (%u), in expression '%s'.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            wI,hI,dI,sI,wI*hI*dI*sI,size(opcode[2]),
+                                            wI,hI,dI,sI,(double)wI*hI*dI*sI,size(opcode[2]),
                                             s0);
               }
               if ((double)wK*hK*dK*sK!=size(opcode[7])) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
-                                            "CImg<%s>::%s: %s: Specified kernel size (%ux%ux%ux%u = %u) does "
+                                            "CImg<%s>::%s: %s: Specified kernel size (%ux%ux%ux%u = %.0f) does "
                                             "not match size of kernel variable (%u), in expression '%s'.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            wK,hK,dK,sK,wK*hK*dK*sK,size(opcode[7]),
+                                            wK,hK,dK,sK,(double)wK*hK*dK*sK,size(opcode[7]),
                                             s0);
               }
               arg2 = !channel_mode?sI*sK:channel_mode==1?std::max(sI,sK):
@@ -19664,9 +19664,9 @@ namespace cimg_library {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                              "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                              "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                               pixel_type(),_cimg_mp_calling_function,s_op,
-                                              p1,arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                              p1,arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
                 }
                 if (opcode[9]!=(ulongT)~0U) {
                   _cimg_mp_check_const_scalar((unsigned int)opcode[9],arg1,3);
@@ -19801,13 +19801,13 @@ namespace cimg_library {
                 arg5 = (unsigned int)mem[arg5];
                 p2 = arg6!=~0U?size(arg6):~0U;
               }
-              if (arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
+              if ((double)arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                            "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                            "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            std::max(p1,1U),arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                            std::max(p1,1U),arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
               }
               pos = vector(arg2*arg3*arg4*arg5);
               add_opcode(mp_cumulate,pos,arg1,arg2,arg3,arg4,arg5,arg6,p2);
@@ -20679,13 +20679,13 @@ namespace cimg_library {
                   arg4 = (unsigned int)mem[arg4];
                   arg5 = (unsigned int)mem[arg5];
                   p2 = size(arg1);
-                  if (p2!=arg2*arg3*arg4*arg5) {
+                  if ((double)arg2*arg3*arg4*arg5!=p2) {
                     _cimg_mp_strerr;
                     throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                                 "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                                "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                                "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                                 pixel_type(),_cimg_mp_calling_function,s_op,
-                                                p2,arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                                p2,arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
                   }
                   add_opcode(mp_vector_fill_ext,arg1,arg2,arg3,arg4,arg5,arg6,size(arg6));
                   _cimg_mp_return_nan();
@@ -21711,13 +21711,13 @@ namespace cimg_library {
               arg3 = (unsigned int)mem[arg3];
               arg4 = (unsigned int)mem[arg4];
               arg5 = (unsigned int)mem[arg5];
-              if (arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
+              if ((double)arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                            "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                            "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            std::max(p1,1U),arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                            std::max(p1,1U),arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
               }
               pos = vector(arg2*arg3*arg4*arg5);
               add_opcode(mp_mirror,pos,arg1,arg2,arg3,arg4,arg5,arg6,p2);
@@ -21990,13 +21990,13 @@ namespace cimg_library {
               arg3 = (unsigned int)mem[arg3];
               arg4 = (unsigned int)mem[arg4];
               arg5 = (unsigned int)mem[arg5];
-              if (arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
+              if ((double)arg2*arg3*arg4*arg5!=std::max(1U,p1)) {
                 _cimg_mp_strerr;
                 throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                             "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                            "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                            "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                             pixel_type(),_cimg_mp_calling_function,s_op,
-                                            std::max(p1,1U),arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                            std::max(p1,1U),arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
               }
               pos = vector(arg2*arg3*arg4*arg5);
               add_opcode(mp_permute,pos,arg1,arg2,arg3,arg4,arg5,arg6,p2);
@@ -22320,9 +22320,9 @@ namespace cimg_library {
                     _cimg_mp_strerr;
                     throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                                 "CImg<%s>::%s: %s: Input vector size (%u values) and its specified "
-                                                "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                                "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                                 pixel_type(),_cimg_mp_calling_function,s_op,
-                                                std::max(p1,1U),arg2,arg3,arg4,arg5,arg2*arg3*arg4*arg5);
+                                                std::max(p1,1U),arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
                   }
                   arg2 = (unsigned int)mem[opcode[5]]; opcode[5] = arg2;
                   arg3 = (unsigned int)mem[opcode[6]]; opcode[6] = arg3;
@@ -22595,15 +22595,14 @@ namespace cimg_library {
                 _cimg_mp_check_type(arg4,9,1,0);
                 _cimg_mp_check_type(arg5,10,1,0);
                 p1 = size(args[0]);
-                p2 = args[1]*args[2]*args[3]*args[4];
-                if (p1!=p2) {
+                if ((double)args[1]*args[2]*args[3]*args[4]!=p1) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: Vector size (%u values) and its specified "
-                                              "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                              "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                               pixel_type(),_cimg_mp_calling_function,s_op,
                                               std::max(p1,1U),args[1],args[2],args[3],args[4],
-                                              args[1]*args[2]*args[3]*args[4]);
+                                              (double)args[1]*args[2]*args[3]*args[4]);
                 }
                 pos = vector(p1);
                 add_opcode(mp_image_shift,pos,args[0],args[1],args[2],args[3],args[4],arg1,arg2,arg3,arg4,arg5);
@@ -22801,14 +22800,13 @@ namespace cimg_library {
                     }
                   }
                 } else arg2 = p1;
-                p2 = arg2*arg3*arg4*arg5;
-                if (p1!=p2) {
+                if ((double)arg2*arg3*arg4*arg5!=p1) {
                   _cimg_mp_strerr;
                   throw CImgArgumentException("[" cimg_appname "_math_parser] "
                                               "CImg<%s>::%s: %s: Vector size (%u values) and its specified "
-                                              "geometry (%u,%u,%u,%u) (%u values) do not match.",
+                                              "geometry (%u,%u,%u,%u) (%.0f values) do not match.",
                                               pixel_type(),_cimg_mp_calling_function,s_op,
-                                              std::max(p1,1U),arg2,arg3,arg4,arg5,p2);
+                                              std::max(p1,1U),arg2,arg3,arg4,arg5,(double)arg2*arg3*arg4*arg5);
                 }
                 pos = vector(15);
                 add_opcode(mp_vector_stats,pos,arg1,arg2,arg3,arg4,arg5);

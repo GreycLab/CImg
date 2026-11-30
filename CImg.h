@@ -24812,22 +24812,34 @@ namespace cimg_library {
       }
 
       // Insert new vector of specified size in memory.
-      unsigned int vector(const unsigned int siz) {
-        if (!siz) return _cimg_mp_slot_nan;
-        if (mempos + siz>=mem._width) {
-          mem.resize(2*mem._width + siz,1,1,1,0);
+      unsigned int vector(const ulongT _siz) {
+        if (!_siz) return _cimg_mp_slot_nan;
+        const unsigned int siz = check_size(_siz);
+        if ((double)mempos + siz>=mem._width) {
+          const double new_siz = std::min((double)cimg::type<unsigned int>::max(),2.*mem._width + siz);
+          if (new_siz<=(double)mempos + siz) {
+            CImg<charT> err;
+            if (ss_op) cimg::strellipsize(CImg<charT>::string(ss_op).move_to(err),64);
+            throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                        "CImg<%s>::%s: %s%s Memory capacity exceeded for vector of size %u%s%s%s.",
+                                        pixel_type(),_cimg_mp_calling_function,
+                                        s_op?s_op:"",s_op && *s_op?":":"",siz,
+                                        err?", in expression '":"",err?err._data:"",err?"'":"");
+          }
+          mem.resize((unsigned int)new_siz,1,1,1,0);
           memtype.resize(mem._width,1,1,1,0);
         }
         const unsigned int pos = mempos++;
         mem[pos] = cimg::type<double>::nan();
-        memtype[pos] = siz + 1;
+        memtype[pos] = (intT)(siz + 1);
         mempos+=siz;
         return pos;
       }
 
       // Insert new initialized vector.
-      unsigned int vector(const unsigned int siz, const double value) {
-        const unsigned int pos = vector(siz);
+      unsigned int vector(const ulongT _siz, const double value) {
+        if (!_siz) return _cimg_mp_slot_nan;
+        const unsigned int pos = vector(_siz), siz = (unsigned int)_siz;
         double *ptr = &mem[pos] + 1;
         for (unsigned int i = 0; i<siz; ++i) *(ptr++) = value;
         return pos;

@@ -29860,6 +29860,8 @@ namespace cimg_library {
           const double _m0 = _mp_arg(2), *const ptr1 = &_mp_arg(4) + 1;
           for (unsigned int k = 0; k<sizM; ++k) {
             double _m = _m0, _M = ptr1[k];
+            if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+              { ptrd[k] = cimg::type<double>::nan(); continue; }
             if (_m>_M) cimg::swap(_m,_M);
             const cimg_int64
               m = cimg::type<cimg_int64>::cut(include_min?std::ceil(_m):std::floor(_m) + 1),
@@ -29870,6 +29872,8 @@ namespace cimg_library {
           const double *const ptr0 = &_mp_arg(2) + 1, _M1 = _mp_arg(4);
           for (unsigned int k = 0; k<sizm; ++k) {
             double _m = ptr0[k], _M = _M1;
+            if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+              { ptrd[k] = cimg::type<double>::nan(); continue; }
             if (_m>_M) cimg::swap(_m,_M);
             const cimg_int64
               m = cimg::type<cimg_int64>::cut(include_min?std::ceil(_m):std::floor(_m) + 1),
@@ -29880,6 +29884,8 @@ namespace cimg_library {
           const double *const ptr0 = &_mp_arg(2) + 1, *const ptr1 = &_mp_arg(4) + 1;
           for (unsigned int k = 0; k<sizm; ++k) {
             double _m = ptr0[k], _M = ptr1[k];
+            if (!cimg::type<double>::is_finite(_m) || !cimg::type<double>::is_finite(_M))
+              { ptrd[k] = cimg::type<double>::nan(); continue; }
             if (_m>_M) cimg::swap(_m,_M);
             const cimg_int64
               m = cimg::type<cimg_int64>::cut(include_min?std::ceil(_m):std::floor(_m) + 1),

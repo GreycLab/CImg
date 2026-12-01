@@ -24442,7 +24442,7 @@ namespace cimg_library {
             if (!mode && ps>_expr._data && *(ps - 1)=='[') next_mode = mode = 2; // Start vector-string
             else if (mode==2) {
               const char *pt = ps + 1; while (*pt && cimg::is_blank(*pt)) ++pt;
-              if (*pt==']') next_mode = !mode; // End vector-string
+              if (*pt==']') next_mode = 0; // End vector-string
             }
             else if (mode<2) next_mode = mode?(mode = 0):1; // Start/end char-string
           }

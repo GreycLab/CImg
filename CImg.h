@@ -18923,7 +18923,7 @@ namespace cimg_library {
               } else { arg3 = const_scalar(cimg::type<double>::inf()); arg4 = 0; }
               _cimg_mp_check_type(arg2,2,1,0);
               _cimg_mp_check_type(arg3,3,1,0);
-              _cimg_mp_check_type(arg4,3,1,0);
+              _cimg_mp_check_type(arg4,4,1,0);
               if (is_vector(arg1)) {
                 p1 = size(arg1);
                 pos = vector(p1);
@@ -20555,7 +20555,7 @@ namespace cimg_library {
               _cimg_mp_check_type(arg1,1,2,0);
               _cimg_mp_check_const_scalar(arg2,2,3);
               if (arg3!=~0U) _cimg_mp_check_type(arg3,3,1,0);
-              if (arg4!=~0U) _cimg_mp_check_type(arg4,3,1,0);
+              if (arg4!=~0U) _cimg_mp_check_type(arg4,4,1,0);
               p1 = size(arg1);
               arg2 = (unsigned int)mem[arg2];
               pos = vector(p1);
@@ -20761,9 +20761,9 @@ namespace cimg_library {
               } else { // Version with 2 arguments : 'fill(target,expr)'
                 arg2 = ~0U;
                 arg3 = compile(s0,se1,depth1,0,block_flags);
+                _cimg_mp_check_type(arg3,2,1,0);
               }
               // arg2 = variable slot, arg3 = fill expression.
-              _cimg_mp_check_type(arg3,3,1,0);
               CImg<ulongT>::vector((ulongT)mp_vector_fill,arg1,size(arg1),arg2,arg3,code._width - p1).
                 move_to(code,p1);
               _cimg_mp_return_nan();
@@ -21002,7 +21002,7 @@ namespace cimg_library {
               _cimg_mp_check_type(arg1,1,2,0);
               _cimg_mp_check_const_scalar(arg2,2,3);
               if (arg3!=~0U) _cimg_mp_check_type(arg3,3,1,0);
-              if (arg4!=~0U) _cimg_mp_check_type(arg4,3,1,0);
+              if (arg4!=~0U) _cimg_mp_check_type(arg4,4,1,0);
               p1 = size(arg1);
               arg2 = (unsigned int)mem[arg2];
               pos = vector(arg2);
@@ -22864,7 +22864,7 @@ namespace cimg_library {
               _cimg_mp_op("Function 'store()'");
               s1 = next_arg(ss6,se1,clevel1);
               arg1 = compile(ss6,s1,depth1,0,block_flags);
-              _cimg_mp_check_type(arg1,2,2,0);
+              _cimg_mp_check_type(arg1,1,2,0);
               p1 = size(arg1);
               s2 = next_arg(++s1,se1,clevel1);
               arg2 = compile(s1,s2,depth1,0,block_flags);

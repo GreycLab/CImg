@@ -28861,6 +28861,7 @@ namespace cimg_library {
       static double mp_normp(_cimg_math_parser& mp) {
         const unsigned int siz = (unsigned int)mp.opcode[3];
         const double p = _mp_arg(4);
+        if (cimg::type<double>::is_nan(p)) return p;
         if (siz>0) { // Vector-valued argument
           const double *ptrs = &_mp_arg(2) + 1;
           double res = 0;
@@ -28874,13 +28875,14 @@ namespace cimg_library {
           else if (cimg::type<double>::is_inf(p)) { // L-inf
             for (unsigned int i = 0; i<siz; ++i) {
               const double val = (double)cimg::abs(*(ptrs++));
+              if (cimg::type<double>::is_nan(val)) return val;
               if (val>res) res = val;
             }
           } else { // L-p
             for (unsigned int i = 0; i<siz; ++i) res+=(double)std::pow(cimg::abs(*(ptrs++)),p);
             res = (double)std::pow(res,1/p);
           }
-          return res>0?res:0;
+          return cimg::type<double>::is_nan(res) || res>0?res:0;
         }
         // Scalar-valued argument.
         const double val = _mp_arg(2);
@@ -30424,6 +30426,7 @@ namespace cimg_library {
           const double *const ptr = &_mp_arg(3 + i) + (siz?1:0);
           for (unsigned int k = 0; k<std::max(1U,siz); ++k) {
             const double val = cimg::abs(ptr[k]);
+            if (cimg::type<double>::is_nan(val)) return val;
             if (val>res) res = val;
           }
         }

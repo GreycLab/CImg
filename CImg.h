@@ -26064,8 +26064,10 @@ namespace cimg_library {
       }
 
       static double mp_da_insert_or_push_n(_cimg_math_parser& mp) {
-        const unsigned int count = (unsigned int)(mp.opcode[3]==~0U?1:std::max(_mp_arg(3),0.));
-        if (!count) return cimg::type<double>::nan();
+        const double _count = mp.opcode[3]==~0U?1.:_mp_arg(3);
+        if (!cimg::type<double>::is_finite(_count) || _count<1. || _count>=(double)cimg::type<int>::max())
+          return cimg::type<double>::nan();
+        const unsigned int count = (unsigned int)_count;
         const bool
           is_n = mp.opcode[3]!=~0U,
           is_push_heap = mp.opcode[4]==~0U - 1,

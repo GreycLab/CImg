@@ -16850,6 +16850,15 @@ namespace cimg_library {
                                                   variable_name._data,s0);
                     }
                   }
+                  if (is_variadic && p1>1) {
+                    _cimg_mp_strerr;
+                    cimg::strellipsize(variable_name,64);
+                    throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                                "CImg<%s>::%s: %s: Multiple arguments not allowed in variadic "
+                                                "macro definition '%s()', in expression '%s'.",
+                                                pixel_type(),_cimg_mp_calling_function,s_op,
+                                                variable_name._data,s0);
+                  }
 
                   if (ns==s1 || *ns==',' || (is_variadic && *ns=='.')) { // New argument found
                     *s3 = 0;

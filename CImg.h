@@ -30167,9 +30167,9 @@ namespace cimg_library {
       static double mp_vector_draw(_cimg_math_parser& mp) {
         double *const ptrd = &_mp_arg(1) + 1;
         const double *const ptrs = &_mp_arg(7) + 1;
-        const unsigned int
-          sizD = (unsigned int)mp.opcode[2],
-          sizS = (unsigned int)mp.opcode[8];
+        const ulongT
+          sizD = mp.opcode[2],
+          sizS = mp.opcode[8];
         const int
           w = (int)_mp_arg(3), h = (int)_mp_arg(4), d = (int)_mp_arg(5), s = (int)_mp_arg(6),
           x = (int)_mp_arg(9), y = (int)_mp_arg(10), z = (int)_mp_arg(11), c = (int)_mp_arg(12);
@@ -30206,9 +30206,9 @@ namespace cimg_library {
           const ulongT sizM = mp.opcode[19];
           if (sizM<(ulongT)dx*dy*dz)
             throw CImgArgumentException("[" cimg_appname "_math_parser] CImg<%s>: Function 'draw()': "
-                                        "Mask vector (%lu values) and specified sprite geometry (%u,%u,%u,%u) "
+                                        "Mask vector (%lu values) and specified sprite geometry (%d,%d,%d,%d) "
                                         "(%lu values) do not match.",
-                                        mp.imgin.pixel_type(),sizM,dx,dy,dz,dc,(ulongT)dx*dy*dz*dc);
+                                        mp.imgin.pixel_type(),sizM,dx,dy,dz,dc,(ulongT)dx*dy*dz);
           const CImg<doubleT> M(&_mp_arg(18) + 1,dx,dy,dz,(unsigned int)(sizM/((ulongT)dx*dy*dz)),true);
           D.draw_image(x,y,z,c,S,M,opacity,(float)_mp_arg(20));
         } else D.draw_image(x,y,z,c,S,opacity);

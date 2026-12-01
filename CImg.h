@@ -20830,9 +20830,9 @@ namespace cimg_library {
               arg1 = code._width;
               p1 = compile(ss4,s1,depth1,0,block_flags); // Init
               arg2 = code._width;
+              arg6 = mempos;
               p2 = compile(++s1,s2,depth1,0,block_flags); // Cond
               arg3 = code._width;
-              arg6 = mempos;
               bool is_comp_p3;
               if (s3<se1) { // Body + post
                 p3 = compile(s3 + 1,se1,depth1,0,block_flags); // Body
@@ -23472,9 +23472,9 @@ namespace cimg_library {
               s0 = *ss5=='('?ss6:ss8;
               s1 = next_arg(s0,se1,clevel1);
               p1 = code._width;
+              arg6 = mempos;
               arg1 = compile(s0,s1,depth1,0,block_flags);
               p2 = code._width;
-              arg6 = mempos;
               pos = compile(++s1,se1,depth1,0,block_flags);
               _cimg_mp_check_type(arg1,1,1,0);
               arg2 = size(pos);
@@ -26379,8 +26379,8 @@ namespace cimg_library {
           _mp_dbg(sign) _mp_dbg(sin) _mp_dbg(sinc) _mp_dbg(sinh) _mp_dbg(size_list) _mp_dbg(softargmax)
           _mp_dbg(softargmin) _mp_dbg(softmax) _mp_dbg(softmin) _mp_dbg(solve) _mp_dbg(sort) _mp_dbg(sort_ip)
           _mp_dbg(sqr) _mp_dbg(sqrt) _mp_dbg(srand) _mp_dbg(srand0) _mp_dbg(std) _mp_dbg(std2) _mp_dbg(store)
-          _mp_dbg(string) _mp_dbg(string_init) _mp_dbg(sub) _mp_dbg(sub_div) _mp_dbg(sub_mul) _mp_dbg(sub_sub)
-          _mp_dbg(sum) _mp_dbg(sum2) _mp_dbg(swap)
+          _mp_dbg(string) _mp_dbg(string_init) _mp_dbg(sub) _mp_dbg(sub_add) _mp_dbg(sub_div) _mp_dbg(sub_mul)
+          _mp_dbg(sub_sub) _mp_dbg(sum) _mp_dbg(sum2) _mp_dbg(swap)
           _mp_dbg(tan) _mp_dbg(tanh) _mp_dbg(trace) _mp_dbg(transpose)
           _mp_dbg(ui2f) _mp_dbg(unitnorm) _mp_dbg(uppercase)
           _mp_dbg(v2s) _mp_dbg(var) _mp_dbg(var2) _mp_dbg(vargkth) _mp_dbg(vargkth2) _mp_dbg(vargmax)

@@ -29826,7 +29826,10 @@ namespace cimg_library {
         const double range = _mp_arg(2);
         if (!cimg::type<double>::is_finite(range)) return cimg::type<double>::nan();
         const int sgn = range>=0?1:-1;
-        return sgn*mp._rand_int_0_N(range*sgn);
+        const double abs_range = range*sgn;
+        if (abs_range>=(double)cimg::type<cimg_uint64>::max())
+          return sgn*cimg::round(cimg::rand(0,abs_range,&mp.rng));
+        return sgn*mp._rand_int_0_N((cimg_uint64)abs_range);
       }
 
       double _rand_int_m_M(const double arg0, const double arg1) {

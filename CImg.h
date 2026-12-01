@@ -71094,14 +71094,19 @@ namespace cimg_library {
       const unsigned int omode = cimg::exception_mode();
       cimg::exception_mode(0);
       try {
+        struct _cimg_curl_helper {
+          static size_t fwrite_cb(char *ptr, size_t size, size_t nmemb, void *stream) {
+            return std::fwrite(ptr,size,nmemb,(std::FILE*)stream);
+          }
+        };
         CURL *curl = 0;
         CURLcode res;
         curl = curl_easy_init();
         if (curl) {
           std::FILE *file = cimg::fopen(filename_local,"wb");
           curl_easy_setopt(curl,CURLOPT_URL,url);
-          curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,0);
-          curl_easy_setopt(curl,CURLOPT_WRITEDATA,file);
+          curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,_cimg_curl_helper::fwrite_cb);
+          curl_easy_setopt(curl,CURLOPT_WRITEDATA,(void*)file);
           curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,0L);
           curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,0L);
           curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,1L);

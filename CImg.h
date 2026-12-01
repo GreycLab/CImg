@@ -24692,16 +24692,18 @@ namespace cimg_library {
         }
       }
 
-      // Check that specified constant is not nan.
+      // Check that specified constant is a scalar that is not NaN.
       void check_notnan_index(const unsigned int arg, const char *const s_arg,
                               char *const ss, char *const se, const char saved_char) {
-        if (arg!=~0U &&
-            (arg==_cimg_mp_slot_nan || (is_const_scalar(arg) && cimg::type<double>::is_nan(mem[arg])))) {
-          char *s0;
-          _cimg_mp_strerr;
-          throw CImgArgumentException("[" cimg_appname "_math_parser] "
-                                      "CImg<%s>::%s: %s%s Specified index '%s' is NaN.",
-                                      pixel_type(),_cimg_mp_calling_function,s_op,*s_op?":":"",s_arg);
+        if (arg!=~0U) {
+          _cimg_mp_check_type(arg,0,1,0);
+          if (arg==_cimg_mp_slot_nan || (is_const_scalar(arg) && cimg::type<double>::is_nan(mem[arg]))) {
+            char *s0;
+            _cimg_mp_strerr;
+            throw CImgArgumentException("[" cimg_appname "_math_parser] "
+                                        "CImg<%s>::%s: %s%s Specified index '%s' is NaN.",
+                                        pixel_type(),_cimg_mp_calling_function,s_op,*s_op?":":"",s_arg);
+          }
         }
       }
 

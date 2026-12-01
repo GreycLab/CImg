@@ -19927,23 +19927,26 @@ namespace cimg_library {
                           (is_n?"Function 'da_insert_n()'":"Function 'da_insert()'"));
               s0 = ss + (is_push_heap?13:is_push?8:10) + (is_n?2:0);
               while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              pos = 1;
               if (*s0=='#') { // Index specified
                 s1 = next_arg(++s0,se1,clevel1);
                 p1 = compile(s0,s1++,depth1,0,block_flags);
                 _cimg_mp_check_notnan_index(p1,s0);
+                pos = 2;
               } else { p1 = 11; s1 = s0; } // Default: #-1
               _cimg_mp_check_list();
               if (is_n) {
                 s0 = s1; s1 = next_arg(s0,se1,clevel1);
                 arg1 = compile(s0,s1++,depth1,0,block_flags); // Count
+                _cimg_mp_check_type(arg1,pos++,1,0);
               } else arg1 = ~0U;
               if (is_insert) {
                 s0 = s1; s1 = next_arg(s0,se1,clevel1);
                 arg2 = compile(s0,s1++,depth1,0,block_flags); // Position
+                _cimg_mp_check_type(arg2,pos++,1,0);
               } else if (is_push_heap) arg2 = ~0U - 1;
               else arg2 = ~0U;
               CImg<ulongT>::vector((ulongT)mp_da_insert_or_push_n,_cimg_mp_slot_nan,p1,arg1,arg2,0,0).move_to(l_opcode);
-              pos = (p1==~0U?2:3) + (is_n?1:0) + (is_insert?1:0);
               p1 = ~0U;
               for (s = s1; s<se; ++s) {
                 ns = s; while (ns<se && (*ns!=',' || level[ns - expr._data]!=clevel1) &&
@@ -19971,11 +19974,13 @@ namespace cimg_library {
               if (!is_inside_critical) is_parallelizable = false;
               _cimg_mp_op("Function 'da_remove()'");
               s0 = ss + 10; while (s0<se1 && cimg::is_blank(*s0)) ++s0;
+              pos = 1;
               if (*s0=='#') { // Index specified
                 s1 = next_arg(++s0,se1,clevel1);
                 p1 = compile(s0,s1++,depth1,0,block_flags);
                 _cimg_mp_check_notnan_index(p1,s0);
                 s0 = s1;
+                pos = 2;
               } else p1 = 11; // Default: #-1
               _cimg_mp_check_list();
 
@@ -19983,7 +19988,11 @@ namespace cimg_library {
               if (s0<se1) {
                 s1 = next_arg(s0,se1,clevel1);
                 arg1 = compile(s0,s1,depth1,0,block_flags); // Starting position
-                arg2 = s1<se1?compile(++s1,se1,depth1,0,block_flags):~0U; // Ending position
+                _cimg_mp_check_type(arg1,pos,1,0);
+                if (s1<se1) {
+                  arg2 = compile(++s1,se1,depth1,0,block_flags); // Ending position
+                  _cimg_mp_check_type(arg2,pos + 1,1,0);
+                }
               }
               add_opcode(mp_da_remove,_cimg_mp_slot_nan,p1,arg1,arg2);
               _cimg_mp_return_nan();
@@ -20812,8 +20821,11 @@ namespace cimg_library {
 
             if (*ss1=='o' && *ss2=='r' && *ss3=='(') { // For loop
               _cimg_mp_op("Function 'for()'");
+              if (ss4>=se1) compile(se1,se1,depth1,0,block_flags);
               s1 = next_arg(ss4,se1,clevel1);
+              if (s1>=se1) compile(se1,se1,depth1,0,block_flags);
               s2 = next_arg(s1 + 1,se1,clevel1);
+              if (s2>=se1) compile(se1,se1,depth1,0,block_flags);
               s3 = next_arg(s2 + 1,se1,clevel1);
               arg1 = code._width;
               p1 = compile(ss4,s1,depth1,0,block_flags); // Init
@@ -22968,6 +22980,9 @@ namespace cimg_library {
                 s2 = next_arg(++s1,se1,clevel1); // pos1
                 arg2 = compile(s1,s2,depth1,0,block_flags);
                 arg3 = s2<se1?compile(++s2,se1,depth1,0,block_flags):0; // is_vector?
+                _cimg_mp_check_type(arg1,2,1,0);
+                _cimg_mp_check_type(arg2,3,1,0);
+                _cimg_mp_check_type(arg3,4,1,0);
                 add_opcode(mp_image_swap,_cimg_mp_slot_nan,p1,arg1,arg2,arg3);
 
               } else {

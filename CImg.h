@@ -29188,7 +29188,7 @@ namespace cimg_library {
         ss.back() = 0;
 
         const char *s = ss._data;
-        while (*s && *s<=32) ++s;
+        while (*s && (unsigned char)*s<=32) ++s;
         const bool is_negative = *s=='-';
         if (is_negative || *s=='+') ++s;
         int err = 0;
@@ -29200,7 +29200,7 @@ namespace cimg_library {
         } else if (*s=='0' && (s[1]=='b' || s[1]=='B') && (s[2]=='0' || s[2]=='1')) { // Binary number
           val = (double)cimg::strtoll(s + 2,&endptr,2);
           err = 1 + (endptr && *endptr!=0);
-        } else if (*s>32) { // Decimal number
+        } else if ((unsigned char)*s>32) { // Decimal number
           err = cimg_sscanf(s,"%lf%c",&val,&sep);
 #if cimg_OS==2
           // Check for +/-NaN and +/-inf as Microsoft's sscanf() version is not able

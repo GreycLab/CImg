@@ -106,7 +106,6 @@ CImg<T>& nlmeans(int patch_size=1, double lambda=-1, double alpha=3, double sigm
                 for (int xj = std::max(0,xi - pxi); xj<std::min(width(),xi + pxi + 1); ++xj)
                   if (cimg::abs(P(xi,yi,zi) - P(xj,yj,zj))/sig<3) {
                     double d = 0;
-                    int n = 0;
                     if (xi!=xj && yi!=yj && zi!=zj){
                       for (int kz = -patch_size_z; kz<patch_size_z + 1; kz+=sampling) {
                         int
@@ -126,7 +125,6 @@ CImg<T>& nlmeans(int patch_size=1, double lambda=-1, double alpha=3, double sigm
                                   cimg_forC(*this,v) {
                                     double d1 = (*this)(xj_,yj_,zj_,v) - (*this)(xi_,yi_,zi_,v);
                                     d+=d1*d1;
-                                    ++n;
                                   }
                               }
                           }
@@ -164,7 +162,6 @@ CImg<T>& nlmeans(int patch_size=1, double lambda=-1, double alpha=3, double sigm
             for (int xj = std::max(0,xi - pxi); xj<std::min(width(),xi + pxi + 1); ++xj)
               if (cimg::abs(P(xi,yi) - P(xj,yj))/sig<3.) {
                 double d = 0;
-                int n = 0;
                 if (!(xi==xj && yi==yj)) //{
                   for (int ky = -patch_size; ky<patch_size + 1; ky+=sampling) {
                     int
@@ -179,7 +176,6 @@ CImg<T>& nlmeans(int patch_size=1, double lambda=-1, double alpha=3, double sigm
                           cimg_forC(*this,v) {
                             double d1 = (*this)(xj_,yj_,v) - (*this)(xi_,yi_,v);
                             d+=d1*d1;
-                            n++;
                           }
                       }
                     //}

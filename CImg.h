@@ -5564,7 +5564,7 @@ namespace cimg_library {
                 ++ns;
               }
               *nd = (char)val;
-            } else *nd = c;
+            } else *nd = 'x';
           } break;
           case 'u' : { // UTF-8 BMP
             char c1, c2, c3, c4;
@@ -5628,7 +5628,7 @@ namespace cimg_library {
               ns+=9;
             } else *nd = *(ns++);
           } break;
-          default : if (*ns) *nd = *(ns++);
+          default : *nd = *ns?*(ns++):'\\';
           }
         else *nd = *(ns++);
     }

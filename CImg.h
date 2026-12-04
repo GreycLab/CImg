@@ -35162,6 +35162,7 @@ namespace cimg_library {
       bool is_done = false, is_value_sequence = false;
       cimg_abort_init;
       if (result_end) result_end->assign();
+      const CImg<t> *const list_data = list_images?list_images->_data:0;
 
       // Detect value sequence.
       if (mode&1) {
@@ -35350,6 +35351,12 @@ namespace cimg_library {
             is_done = true;
           }
         } catch (CImgException& e) { CImg<charT>::string(e._message).move_to(is_error_expr); }
+      }
+
+      // Pipeline of 'run()' has re-allocated the image list: '*this' may have been freed.
+      if (!is_done && list_images && list_images->_data!=list_data) {
+        cimg::exception_mode(excmode);
+        throw CImgArgumentException("%s",is_error_expr?is_error_expr._data:"");
       }
 
       // Try to fill values according to a value sequence.

@@ -59216,7 +59216,7 @@ namespace cimg_library {
 
       std::FILE *nfile_header = 0, *nfile = 0;
       if (!file) {
-        CImg<charT> body(1024);
+        CImg<charT> body((unsigned int)std::strlen(filename) + 1);
         const char *const ext = cimg::split_filename(filename,body);
         const unsigned int len = (unsigned int)std::strlen(body);
         if (!cimg::strcasecmp(ext,"hdr")) { // File is an Analyze header file
@@ -59520,8 +59520,8 @@ namespace cimg_library {
      if (!loaded && fopt[6]==pixsize && fopt[4]==Tf && fopt[5]==sign) { \
         Ts *xval, *const val = new Ts[(size_t)fopt[0]*fopt[3]]; \
         cimg_forYZ(*this,y,z) { \
-            cimg::fread(val,fopt[0]*fopt[3],nfile); \
-            if (fopt[7]!=endian) cimg::invert_endianness(val,fopt[0]*fopt[3]); \
+            cimg::fread(val,(size_t)fopt[0]*fopt[3],nfile); \
+            if (fopt[7]!=endian) cimg::invert_endianness(val,(size_t)fopt[0]*fopt[3]); \
             xval = val; cimg_forX(*this,x) cimg_forC(*this,c) (*this)(x,y,z,c) = (T)*(xval++); \
           } \
         delete[] val; \
@@ -60526,7 +60526,7 @@ namespace cimg_library {
         throw CImgIOException(_cimg_instance
                               "load_gzip_external(): Specified filename is (null) or does not exist.",
                               cimg_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *const ext = cimg::split_filename(filename,body),
         *const ext2 = cimg::split_filename(body,0);
@@ -64520,7 +64520,7 @@ namespace cimg_library {
                                     cimg_instance);
       if (is_empty()) { cimg::fempty(0,filename); return *this; }
 
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -67835,7 +67835,7 @@ namespace cimg_library {
                                     "load_parrec(): Specified filename is (null).",
                                     cimglist_instance);
 
-      CImg<charT> body(1024), filenamepar(1024), filenamerec(1024);
+      CImg<charT> body((unsigned int)std::strlen(filename) + 1), filenamepar(1024), filenamerec(1024);
       *body = *filenamepar = *filenamerec = 0;
       const char *const ext = cimg::split_filename(filename,body);
       if (!std::strcmp(ext,"par")) {
@@ -68381,7 +68381,7 @@ namespace cimg_library {
         throw CImgIOException(_cimglist_instance
                               "load_gzip_external(): Specified filename is (null) or does not exist.",
                               cimglist_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -69343,7 +69343,7 @@ namespace cimg_library {
         throw CImgIOException(_cimglist_instance
                               "save_gzip_external(): Specified filename is (null).",
                               cimglist_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -69382,7 +69382,8 @@ namespace cimg_library {
         CImg<charT> nfilename(1024);
         cimglist_for(*this,l) {
           cimg::number_filename(body,l,6,nfilename);
-          if (*ext) cimg_snprintf(nfilename._data + std::strlen(nfilename),64,".%s",ext);
+          if (*ext) cimg_snprintf(nfilename._data + std::strlen(nfilename),nfilename._width - std::strlen(nfilename),
+                                  ".%s",ext);
           _data[l].save_gzip_external(nfilename);
         }
       }

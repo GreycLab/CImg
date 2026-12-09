@@ -54,7 +54,7 @@
 
 // Set version number of the library.
 #ifndef cimg_version
-#define cimg_version 410
+#define cimg_version 412
 
 /*-----------------------------------------------------------
  #
@@ -5564,7 +5564,7 @@ namespace cimg_library {
                 ++ns;
               }
               *nd = (char)val;
-            } else *nd = c;
+            } else *nd = 'x';
           } break;
           case 'u' : { // UTF-8 BMP
             char c1, c2, c3, c4;
@@ -5628,7 +5628,7 @@ namespace cimg_library {
               ns+=9;
             } else *nd = *(ns++);
           } break;
-          default : if (*ns) *nd = *(ns++);
+          default : *nd = *ns?*(ns++):'\\';
           }
         else *nd = *(ns++);
     }
@@ -35162,6 +35162,7 @@ namespace cimg_library {
       bool is_done = false, is_value_sequence = false;
       cimg_abort_init;
       if (result_end) result_end->assign();
+      const CImg<t> *const list_data = list_images?list_images->_data:0;
 
       // Detect value sequence.
       if (mode&1) {
@@ -35350,6 +35351,12 @@ namespace cimg_library {
             is_done = true;
           }
         } catch (CImgException& e) { CImg<charT>::string(e._message).move_to(is_error_expr); }
+      }
+
+      // Pipeline of 'run()' has re-allocated the image list: '*this' may have been freed.
+      if (!is_done && list_images && list_images->_data!=list_data) {
+        cimg::exception_mode(excmode);
+        throw CImgArgumentException("%s",is_error_expr?is_error_expr._data:"");
       }
 
       // Try to fill values according to a value sequence.
@@ -53616,7 +53623,8 @@ namespace cimg_library {
                         const bool is_native_font) {
       if (!text || !font) return *this;
       const unsigned int text_length = (unsigned int)std::strlen(text);
-      const int padding_x = font[0]._height<48?1:font[0]._height<128?(int)std::ceil(font[0]._height/51.f + 0.745f):4;
+      const int H = (int)font[0]._height;
+      const int padding_x = std::max(1,(H + 13)/26);
       unsigned char o_ch, ch = 0;
       int x, y, w;
       CImg<intT> left_paddings(text_length,1,1,1,0);
@@ -53624,8 +53632,18 @@ namespace cimg_library {
 
       if (is_empty() || is_native_font) {
         // Pre-compute necessary size of the image as well as left paddings of each character.
+        const int inf = 1 << 20;
+        CImg<intT> L, R, o_R;
+        CImg<float> row_min;
+        if (is_native_font) {
+          L.assign(H,1,1,1); R.assign(H,1,1,1); o_R.assign(H,1,1,1);
+          row_min.assign(H,1,1,1);
+        }
+        bool has_o_R = false;
+        int o_mask_height = 0;
         x = y = w = 0;
         o_ch = 0;
+
         for (unsigned int i = 0; i<text_length; ++i) {
           ch = (unsigned char)text[i];
           switch (ch) {
@@ -53633,49 +53651,92 @@ namespace cimg_library {
             if (font._width>10) y+=font[10]._height; else y+=font[0]._height;
             if (x>w) w = x;
             x = 0;
+            o_ch = 0;
+            has_o_R = false;
             break;
           case '\t' :
             if (font._width>32) x+=4*font[32]._width; else x+=4*font[0]._width;
+            o_ch = 0;
+            has_o_R = false;
             break;
           case ' ' :
             if (font._width>32) x+=font[32]._width; else x+=font[0]._width;
+            o_ch = 0;
+            has_o_R = false;
             break;
-          default : if (ch<font._width) {
+          default : if (ch<font._width && font[ch]) {
               int left_padding = 0;
-              if (is_native_font && font[0]._height<128) { /// Determine left padding for native fonts
-                if (ch==':' || ch=='!' || ch=='.' || ch==';')
-                  left_padding = 2*padding_x;
-                else if (o_ch==',' || (o_ch=='.' && (ch<'0' || ch>'9')) || o_ch==';' || o_ch==':' || o_ch=='!')
-                  left_padding = 4*padding_x;
-                else if (((o_ch=='i' || o_ch=='l' || o_ch=='I' || o_ch=='J' || o_ch=='M' || o_ch=='N') &&
-                          ((ch>='0' && ch<='9') ||
-                           (ch>='a' && ch<='z' && ch!='v' && ch!='x' && ch!='y') ||
-                           (ch>='B' && ch<='Z' && ch!='J' && ch!='T' && ch!='V' && ch!='X' && ch!='Y'))) ||
-                         o_ch=='.' || o_ch=='\'' || ch=='\'')
-                  left_padding = padding_x;
-                else if ((o_ch<'0' || o_ch>'9') && ch!='-') {
-                  const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
-                  if (o_ch && ch>' ' && o_ch>' ' && mask._height>13) {
-                    const CImg<t> &o_mask = o_ch + 256U<font._width?font[o_ch + 256]:empty;
-                    if (o_mask._height>13) {
-                      const int w1 = mask.width()>0?o_mask.width() - 1:0, w2 = w1>1?w1 - 1:0, w3 = w2>1?w2 - 1:0;
-                      left_padding = -10;
-                      cimg_forY(mask,k) {
-                        const int
-                          lpad = o_mask(w1,k)>=8?0:
-                                 o_mask._width<=2 || o_mask(w2,k)>=8?-1:
-                                 o_mask._width<=3 || o_mask(w3,k)>=8?-2:-3,
-                          rpad = mask(0,k)>=8?0:
-                                 mask._width<=2 || mask(1,k)>=8?-1:
-                                 mask._width<=3 || mask(2,k)>=8?-2:-3;
-                        left_padding = std::max(left_padding,lpad + rpad);
+              if (is_native_font) { // Determine left padding for native fonts using 2D optical kerning
+                const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
+                if (mask) {
+                  const int mh = (int)mask._height, mw = (int)mask._width;
+                  if ((int)L._width<mh) L.assign(mh,1,1,1);
+                  if ((int)R._width<mh) R.assign(mh,1,1,1);
+                  if ((int)row_min._width<mh) row_min.assign(mh,1,1,1);
+                  const t alpha_thresh = (t)24;
+
+                  // Extract left and right contour profiles of the current glyph in a single pass.
+                  for (int k = 0; k<mh; ++k) {
+                    int l = inf, r = inf;
+                    for (int dx = 0; dx<mw; ++dx) if (mask(dx,k)>=alpha_thresh) { l = dx; break; }
+                    if (l<inf)
+                      for (int dx = 0; dx<mw; ++dx) if (mask(mw - 1 - dx,k)>=alpha_thresh) { r = dx; break; }
+                    L[k] = l; R[k] = r;
+                  }
+
+                  if (o_ch && has_o_R) {
+                    const int Hmin = std::min(o_mask_height,mh), max_probe = std::max(2,H/3), ry = padding_x;
+                    float min_gap = (float)inf;
+                    int active_rows = 0;
+
+                    // Compute 2D chamfer minimum distance across +-ry neighboring scanlines.
+                    for (int k = 0; k<Hmin; ++k) {
+                      row_min[k] = (float)inf;
+                      if (o_R[k]>=inf) continue;
+                      const int k0 = std::max(0,k - ry), k1 = std::min(Hmin - 1,k + ry);
+                      float rmin = (float)inf;
+                      for (int k2 = k0; k2<=k1; ++k2) {
+                        if (L[k2]>=inf) continue;
+                        const float d = o_R[k] + L[k2] + 0.5f*std::abs(k2 - k);
+                        if (d<rmin) rmin = d;
+                      }
+                      if (rmin<(float)inf) {
+                        row_min[k] = rmin;
+                        ++active_rows;
+                        if (rmin<min_gap) min_gap = rmin;
                       }
                     }
+
+                    if (min_gap<(float)inf) {
+                      left_padding = -std::min(max_probe,(int)std::floor(min_gap));
+
+                      // Add optical breathing room between parallel vertical stems (e.g., "II", "ll", "HI", "mn").
+                      int tight_rows = 0;
+                      for (int k = 0; k<Hmin; ++k)
+                        if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
+                      const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
+                      if (wall_ratio>0.55f)
+                        left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
+                    }
                   }
+                  o_R.swap(R);
+                  o_mask_height = mh;
+                  has_o_R = true;
+                } else has_o_R = false;
+
+                if (o_ch) {
+                  // Prevent negative kerning on math operators and between consecutive digits.
+                  if (ch=='-' || o_ch=='-' || ch=='+' || o_ch=='+' || ch=='=' || o_ch=='=' ||
+                      (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9'))
+                    left_padding = std::max(0,left_padding);
+                  // Optional thin space before double punctuation (French typographic convention).
+                  else if (ch==':' || ch==';' || ch=='!' || ch=='?')
+                    left_padding = std::max(left_padding,padding_x);
+
+                  left_paddings[i] = left_padding;
                 }
-                left_paddings[i] = left_padding;
               }
-              x+=left_padding + font[ch]._width + padding_x;
+              x = std::max(x, x + left_padding + (int)font[ch]._width + padding_x);
               o_ch = ch;
             }
           }
@@ -53715,15 +53776,17 @@ namespace cimg_library {
                     letter.get_shared_channel(d)*=foreground_color[c + d]/255.f;
 
                 if (mask) { // Letter with alpha
-                  if (background_color)
+                  // Only extend background beyond current cursor x to avoid erasing previous
+                  // glyphs on negative kerning.
+                  if (background_color && posx + (int)letter._width>x)
                     for (unsigned int d = 0; d<cmin; ++d)
                       draw_rectangle(x,y,0,c + d,posx + letter._width - 1,y + letter._height - 1,0,c + d,
                                      background_color[c + d],opacity);
                   draw_image(posx,y,0,c,letter,mask,opacity,255.f);
-                } else // Letter without alpha
+                } else // Letter without alpha.
                   draw_image(posx,y,0,c,letter,opacity);
               }
-              x = posx + letter._width;
+              x = std::max(x, posx + (int)letter._width);
             }
           }
         }
@@ -59209,7 +59272,7 @@ namespace cimg_library {
 
       std::FILE *nfile_header = 0, *nfile = 0;
       if (!file) {
-        CImg<charT> body(1024);
+        CImg<charT> body((unsigned int)std::strlen(filename) + 1);
         const char *const ext = cimg::split_filename(filename,body);
         const unsigned int len = (unsigned int)std::strlen(body);
         if (!cimg::strcasecmp(ext,"hdr")) { // File is an Analyze header file
@@ -59513,8 +59576,8 @@ namespace cimg_library {
      if (!loaded && fopt[6]==pixsize && fopt[4]==Tf && fopt[5]==sign) { \
         Ts *xval, *const val = new Ts[(size_t)fopt[0]*fopt[3]]; \
         cimg_forYZ(*this,y,z) { \
-            cimg::fread(val,fopt[0]*fopt[3],nfile); \
-            if (fopt[7]!=endian) cimg::invert_endianness(val,fopt[0]*fopt[3]); \
+            cimg::fread(val,(size_t)fopt[0]*fopt[3],nfile); \
+            if (fopt[7]!=endian) cimg::invert_endianness(val,(size_t)fopt[0]*fopt[3]); \
             xval = val; cimg_forX(*this,x) cimg_forC(*this,c) (*this)(x,y,z,c) = (T)*(xval++); \
           } \
         delete[] val; \
@@ -60519,7 +60582,7 @@ namespace cimg_library {
         throw CImgIOException(_cimg_instance
                               "load_gzip_external(): Specified filename is (null) or does not exist.",
                               cimg_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *const ext = cimg::split_filename(filename,body),
         *const ext2 = cimg::split_filename(body,0);
@@ -64513,7 +64576,7 @@ namespace cimg_library {
                                     cimg_instance);
       if (is_empty()) { cimg::fempty(0,filename); return *this; }
 
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -67828,7 +67891,7 @@ namespace cimg_library {
                                     "load_parrec(): Specified filename is (null).",
                                     cimglist_instance);
 
-      CImg<charT> body(1024), filenamepar(1024), filenamerec(1024);
+      CImg<charT> body((unsigned int)std::strlen(filename) + 1), filenamepar(1024), filenamerec(1024);
       *body = *filenamepar = *filenamerec = 0;
       const char *const ext = cimg::split_filename(filename,body);
       if (!std::strcmp(ext,"par")) {
@@ -68374,7 +68437,7 @@ namespace cimg_library {
         throw CImgIOException(_cimglist_instance
                               "load_gzip_external(): Specified filename is (null) or does not exist.",
                               cimglist_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -69336,7 +69399,7 @@ namespace cimg_library {
         throw CImgIOException(_cimglist_instance
                               "save_gzip_external(): Specified filename is (null).",
                               cimglist_instance);
-      CImg<charT> command(1024), filename_tmp(1024), body(1024);
+      CImg<charT> command(1024), filename_tmp(1024), body((unsigned int)std::strlen(filename) + 1);
       const char
         *ext = cimg::split_filename(filename,body),
         *ext2 = cimg::split_filename(body,0);
@@ -69375,7 +69438,8 @@ namespace cimg_library {
         CImg<charT> nfilename(1024);
         cimglist_for(*this,l) {
           cimg::number_filename(body,l,6,nfilename);
-          if (*ext) cimg_snprintf(nfilename._data + std::strlen(nfilename),64,".%s",ext);
+          if (*ext) cimg_snprintf(nfilename._data + std::strlen(nfilename),nfilename._width - std::strlen(nfilename),
+                                  ".%s",ext);
           _data[l].save_gzip_external(nfilename);
         }
       }

@@ -53623,7 +53623,8 @@ namespace cimg_library {
                         const bool is_native_font) {
       if (!text || !font) return *this;
       const unsigned int text_length = (unsigned int)std::strlen(text);
-      const int padding_x = font[0]._height<48?1:font[0]._height<128?(int)std::ceil(font[0]._height/51.f + 0.745f):4;
+      const int H = (int)font[0]._height;
+      const int padding_x = std::max(1, (H + 13) / 26);
       unsigned char o_ch, ch = 0;
       int x, y, w;
       CImg<intT> left_paddings(text_length,1,1,1,0);
@@ -53640,49 +53641,87 @@ namespace cimg_library {
             if (font._width>10) y+=font[10]._height; else y+=font[0]._height;
             if (x>w) w = x;
             x = 0;
+            o_ch = 0;
             break;
           case '\t' :
             if (font._width>32) x+=4*font[32]._width; else x+=4*font[0]._width;
+            o_ch = 0;
             break;
           case ' ' :
             if (font._width>32) x+=font[32]._width; else x+=font[0]._width;
+            o_ch = 0;
             break;
-          default : if (ch<font._width) {
+          default : if (ch<font._width && font[ch]) {
               int left_padding = 0;
-              if (is_native_font && font[0]._height<128) { /// Determine left padding for native fonts
-                if (ch==':' || ch=='!' || ch=='.' || ch==';')
-                  left_padding = 2*padding_x;
-                else if (o_ch==',' || (o_ch=='.' && (ch<'0' || ch>'9')) || o_ch==';' || o_ch==':' || o_ch=='!')
-                  left_padding = 4*padding_x;
-                else if (((o_ch=='i' || o_ch=='l' || o_ch=='I' || o_ch=='J' || o_ch=='M' || o_ch=='N') &&
-                          ((ch>='0' && ch<='9') ||
-                           (ch>='a' && ch<='z' && ch!='v' && ch!='x' && ch!='y') ||
-                           (ch>='B' && ch<='Z' && ch!='J' && ch!='T' && ch!='V' && ch!='X' && ch!='Y'))) ||
-                         o_ch=='.' || o_ch=='\'' || ch=='\'')
-                  left_padding = padding_x;
-                else if ((o_ch<'0' || o_ch>'9') && ch!='-') {
-                  const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
-                  if (o_ch && ch>' ' && o_ch>' ' && mask._height>13) {
-                    const CImg<t> &o_mask = o_ch + 256U<font._width?font[o_ch + 256]:empty;
-                    if (o_mask._height>13) {
-                      const int w1 = mask.width()>0?o_mask.width() - 1:0, w2 = w1>1?w1 - 1:0, w3 = w2>1?w2 - 1:0;
-                      left_padding = -10;
-                      cimg_forY(mask,k) {
-                        const int
-                          lpad = o_mask(w1,k)>=8?0:
-                                 o_mask._width<=2 || o_mask(w2,k)>=8?-1:
-                                 o_mask._width<=3 || o_mask(w3,k)>=8?-2:-3,
-                          rpad = mask(0,k)>=8?0:
-                                 mask._width<=2 || mask(1,k)>=8?-1:
-                                 mask._width<=3 || mask(2,k)>=8?-2:-3;
-                        left_padding = std::max(left_padding,lpad + rpad);
-                      }
+              if (is_native_font && o_ch) { /// Optical 2D kerning & stem compensation
+                const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
+                const CImg<t> &o_mask = o_ch + 256U<font._width?font[o_ch + 256]:empty;
+                if (mask && o_mask) {
+                  const int
+                    Hmin = std::min((int)o_mask._height,(int)mask._height),
+                    max_probe = std::max(2,H/3),
+                    ry = padding_x,
+                    inf = std::max((int)o_mask._width,(int)mask._width) + 1024;
+                  const t alpha_thresh = (t)24;
+
+                  // Right contour profile of previous glyph & left contour profile of current glyph.
+                  CImg<intT> R(Hmin,1,1,1,inf), L(Hmin,1,1,1,inf);
+                  for (int k = 0; k<Hmin; ++k) {
+                    for (int dx = 0; dx<(int)o_mask._width; ++dx)
+                      if (o_mask(o_mask._width - 1 - dx,k)>=alpha_thresh) { R[k] = dx; break; }
+                    for (int dx = 0; dx<(int)mask._width; ++dx)
+                      if (mask(dx,k)>=alpha_thresh) { L[k] = dx; break; }
+                  }
+
+                  // 2D chamfer minimum distance across +-ry scanlines.
+                  float min_gap = (float)inf;
+                  for (int k = 0; k<Hmin; ++k) {
+                    if (R[k]>=inf) continue;
+                    const int k0 = std::max(0,k - ry), k1 = std::min(Hmin - 1,k + ry);
+                    for (int k2 = k0; k2<=k1; ++k2) {
+                      if (L[k2]>=inf) continue;
+                      const float d = R[k] + L[k2] + 0.5f*std::abs(k2 - k);
+                      if (d<min_gap) min_gap = d;
                     }
                   }
+
+                  if (min_gap<(float)inf) {
+                    const int shift = std::min(max_probe,(int)std::floor(min_gap));
+                    left_padding = -shift;
+
+                    // Extra optical breathing room for parallel vertical stems (II, ll, HI, mn, nu...).
+                    int tight_rows = 0, active_rows = 0;
+                    for (int k = 0; k<Hmin; ++k) {
+                      if (R[k]>=inf) continue;
+                      float row_gap = (float)inf;
+                      const int k0 = std::max(0,k - ry), k1 = std::min(Hmin - 1,k + ry);
+                      for (int k2 = k0; k2<=k1; ++k2) {
+                        if (L[k2]>=inf) continue;
+                        const float d = R[k] + L[k2] + 0.5f*std::abs(k2 - k);
+                        if (d<row_gap) row_gap = d;
+                      }
+                      if (row_gap<(float)inf) {
+                        ++active_rows;
+                        if (row_gap - min_gap<=0.75f*padding_x) ++tight_rows;
+                      }
+                    }
+                    const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
+                    if (wall_ratio>0.55f)
+                      left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
+                  }
                 }
+
+                // Prevent aggressive negative kerning on math operators & between consecutive digits
+                if (ch=='-' || o_ch=='-' || ch=='+' || o_ch=='+' || ch=='=' || o_ch=='=' ||
+                    (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9'))
+                  left_padding = std::max(0,left_padding);
+                // Optional thin space before French double punctuation (remove if English-style preferred)
+                else if (ch==':' || ch==';' || ch=='!' || ch=='?')
+                  left_padding = std::max(left_padding,padding_x);
+
                 left_paddings[i] = left_padding;
               }
-              x+=left_padding + font[ch]._width + padding_x;
+              x = std::max(x, x + left_padding + (int)font[ch]._width + padding_x);
               o_ch = ch;
             }
           }
@@ -53722,7 +53761,7 @@ namespace cimg_library {
                     letter.get_shared_channel(d)*=foreground_color[c + d]/255.f;
 
                 if (mask) { // Letter with alpha
-                  if (background_color)
+                  if (background_color && posx + (int)letter._width > x)
                     for (unsigned int d = 0; d<cmin; ++d)
                       draw_rectangle(x,y,0,c + d,posx + letter._width - 1,y + letter._height - 1,0,c + d,
                                      background_color[c + d],opacity);
@@ -53730,7 +53769,7 @@ namespace cimg_library {
                 } else // Letter without alpha
                   draw_image(posx,y,0,c,letter,opacity);
               }
-              x = posx + letter._width;
+              x = std::max(x, posx + (int)letter._width);
             }
           }
         }

@@ -36274,7 +36274,9 @@ namespace cimg_library {
       CImg<ulongT> res(nb_levels,1,1,1,0);
       cimg_rof(*this,ptrs,T) {
         const T val = *ptrs;
-        if (val>=vmin && val<=vmax) ++res[val==vmax?nb_levels - 1:(unsigned int)((val - vmin)*nb_levels/(vmax - vmin))];
+        if (val>=vmin && val<=vmax)
+          ++res[val>=vmax?nb_levels - 1:
+                std::min(nb_levels - 1,(unsigned int)((val - vmin)*nb_levels/(vmax - vmin)))];
       }
       return res;
     }
@@ -36309,10 +36311,15 @@ namespace cimg_library {
       ulongT cumul = 0;
       cimg_forX(hist,pos) { cumul+=hist[pos]; hist[pos] = cumul; }
       if (!cumul) cumul = 1;
+      const double dmin = (double)vmin, dmax = (double)vmax;
       cimg_pragma_openmp(parallel for cimg_openmp_if_size(size(),1048576))
       cimg_rofoff(*this,off) {
-        const int pos = (int)((_data[off] - vmin)*(nb_levels - 1.)/(vmax - vmin));
-        if (pos>=0 && pos<(int)nb_levels) _data[off] = (T)(vmin + (vmax - vmin)*hist[pos]/cumul);
+        const double val = (double)_data[off];
+        if (val>=dmin && val<=dmax) { // the same bin as in get_histogram()
+          const unsigned int pos = val>=dmax?nb_levels - 1:
+            std::min(nb_levels - 1,(unsigned int)((val - dmin)*nb_levels/(dmax - dmin)));
+          _data[off] = (T)(vmin + (vmax - vmin)*hist[pos]/cumul);
+        }
       }
       return *this;
     }

@@ -36272,6 +36272,7 @@ namespace cimg_library {
         vmin = (double)(min_value<max_value?min_value:max_value),
         vmax = (double)(min_value<max_value?max_value:min_value);
       CImg<ulongT> res(nb_levels,1,1,1,0);
+      if (!cimg::type<double>::is_finite(vmax - vmin)) return res;
       cimg_rof(*this,ptrs,T) {
         const T val = *ptrs;
         if (val>=vmin && val<=vmax)
@@ -36303,7 +36304,8 @@ namespace cimg_library {
        \image html ref_equalize.jpg
     **/
     CImg<T>& equalize(const unsigned int nb_levels, const T& min_value, const T& max_value) {
-      if (!nb_levels || is_empty()) return *this;
+      if (!nb_levels || is_empty() ||
+          !cimg::type<double>::is_finite((double)max_value - (double)min_value)) return *this;
       const T
         vmin = min_value<max_value?min_value:max_value,
         vmax = min_value<max_value?max_value:min_value;

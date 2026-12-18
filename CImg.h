@@ -40326,6 +40326,16 @@ namespace cimg_library {
                                     cimg_instance,
                                     p_warp._width,p_warp._height,p_warp._depth,p_warp._spectrum,p_warp._data);
 
+      if (cimg::type<t>::is_float()) { // Sanity check: avoid inf and NaN in warping field
+        bool has_nonfinite = false;
+        cimg_for(p_warp,ptr,t) if (!cimg::type<t>::is_finite(*ptr)) { has_nonfinite = true; break; }
+        if (has_nonfinite) {
+          CImg<t> _p_warp(p_warp,false);
+          cimg_for(_p_warp,ptr,t) if (!cimg::type<t>::is_finite(*ptr)) *ptr = (t)-1e9; // hors image
+          return get_warp(_p_warp,mode,interpolation,boundary_conditions);
+        }
+      }
+
       CImg<T> res(p_warp._width,p_warp._height,p_warp._depth,_spectrum);
       CImg<uintT> accu;
 
@@ -40945,6 +40955,7 @@ namespace cimg_library {
               }
             }
         } else if (mode==2) { // Forward-absolute warp
+          accu.assign(res._width,res._height,res._depth,1,0);
           res.fill((T)0);
           if (interpolation>=1) // Linear interpolation
             cimg_forYZC(res,y,z,c) {

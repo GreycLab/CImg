@@ -4351,6 +4351,31 @@ namespace cimg_library {
       cimg::mutex(4,0);
     }
 
+    // Seed of each thread of a parallel random loop: with several threads, the state that
+    // cimg::_rand() would give, without modifying the global state, so that it does not
+    // depend on the order in which the threads arrive.
+    inline cimg_uint64 _rand_omp_begin() {
+#if cimg_use_openmp!=0
+      if (omp_get_num_threads()>1) {
+        cimg::mutex(4);
+        cimg_uint64 x = cimg::rng();
+        cimg::mutex(4,0);
+        cimg::_rand(&x);
+        return x;
+      }
+#endif
+      return (cimg::_rand(),cimg::rng());
+    }
+
+    // End of a parallel random loop, after the barrier of its omp for: with several threads,
+    // only thread 0 writes its state back (instead of the last thread to finish).
+    inline void _rand_omp_end(const cimg_uint64 rng) {
+#if cimg_use_openmp!=0
+      if (omp_get_num_threads()>1 && omp_get_thread_num()) return;
+#endif
+      cimg::srand(rng);
+    }
+
     inline double rand(const double val_min, const double val_max, cimg_uint64 *const p_rng) {
       return val_min + (val_max - val_min)*cimg::_rand(p_rng)/~0U;
     }
@@ -16216,7 +16241,7 @@ namespace cimg_library {
         result(mem._data + (mp.result - mp.mem._data)),
         result_end(mp.result_end?mem._data + (mp.result_end - mp.mem._data):0),
         user_macro(0),
-        rng((cimg::_rand(),cimg::rng())) {
+        rng(mp.rng) {
 
 #if cimg_use_openmp!=0
         mem[_cimg_mp_slot_t] = (double)omp_get_thread_num();
@@ -35701,23 +35726,23 @@ namespace cimg_library {
     CImg<T>& rand(const T& val_min, const T& val_max) {
       const float delta = (float)val_max - (float)val_min + (cimg::type<T>::is_float()?0:1);
       if (cimg::type<T>::is_float()) cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = (T)(val_min + delta*cimg::rand(1,&rng));
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         } else cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = std::min(val_max,(T)(val_min + delta*cimg::rand(1,&rng)));
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       return *this;
     }
@@ -35759,7 +35784,7 @@ namespace cimg_library {
 
       // Generate random numbers.
       cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-        cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+        cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
         rng+=omp_get_thread_num();
@@ -35771,7 +35796,7 @@ namespace cimg_library {
             ind = _ind==prec?0:_ind;
           _data[off] = (T)icdf[ind];
         }
-        cimg::srand(rng);
+        cimg::_rand_omp_end(rng);
       }
       return *this;
     }
@@ -35828,7 +35853,7 @@ namespace cimg_library {
       switch (noise_type) {
       case 0 : { // Gaussian noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35840,12 +35865,12 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 1 : { // Uniform noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35857,7 +35882,7 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 2 : { // Salt & Pepper noise
@@ -35867,32 +35892,32 @@ namespace cimg_library {
           else { m = (Tfloat)cimg::type<T>::min(); M = (Tfloat)cimg::type<T>::max(); }
         }
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) if (cimg::rand(100,&rng)<namplitude) _data[off] = (T)(cimg::rand(1,&rng)<0.5?M:m);
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
           }
       } break;
       case 3 : { // Poisson Noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = (T)cimg::prand(_data[off],&rng);
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 4 : { // Rice noise
         const Tfloat sqrt2 = (Tfloat)std::sqrt(2.);
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35908,7 +35933,7 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       default :

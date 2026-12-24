@@ -69158,7 +69158,7 @@ namespace cimg_library {
                                   cimglist_instance, \
                                   W,H,D,C,l,filename?filename:"(FILE*)"); \
           if (W*H*D*C>0) { \
-            if (l<n0 || x0>=W || y0>=H || z0>=D || c0>=D) cimg::fseek(nfile,W*H*D*C*sizeof(Tss),SEEK_CUR); \
+            if (l<n0 || x0>=W || y0>=H || z0>=D || c0>=C) cimg::fseek(nfile,W*H*D*C*sizeof(Tss),SEEK_CUR); \
             else { \
               const CImg<T>& img = (*this)[l - n0]; \
               const T *ptrs = img._data; \
@@ -69172,32 +69172,34 @@ namespace cimg_library {
                 nz1 = z1>=D?D - 1:z1, \
                 nc1 = c1>=C?C - 1:c1; \
               CImg<Tss> raw(1 + nx1 - x0); \
-              const unsigned int skipvb = c0*W*H*D*sizeof(Tss); \
-              if (skipvb) cimg::fseek(nfile,skipvb,SEEK_CUR); \
+              const ulongT skipvb = c0*W*H*D*sizeof(Tss); \
+              cimg::fseek(nfile,skipvb,SEEK_CUR); /* Mandatory between a read and a write, even if skipvb==0 */ \
               for (unsigned int v = 1 + nc1 - c0; v; --v) { \
-                const unsigned int skipzb = z0*W*H*sizeof(Tss); \
+                const ulongT skipzb = z0*W*H*sizeof(Tss); \
                 if (skipzb) cimg::fseek(nfile,skipzb,SEEK_CUR); \
                 for (unsigned int z = 1 + nz1 - z0; z; --z) { \
-                  const unsigned int skipyb = y0*W*sizeof(Tss); \
+                  const ulongT skipyb = y0*W*sizeof(Tss); \
                   if (skipyb) cimg::fseek(nfile,skipyb,SEEK_CUR); \
                   for (unsigned int y = 1 + ny1 - y0; y; --y) { \
-                    const unsigned int skipxb = x0*sizeof(Tss); \
+                    const ulongT skipxb = x0*sizeof(Tss); \
                     if (skipxb) cimg::fseek(nfile,skipxb,SEEK_CUR); \
                     raw.assign(ptrs, raw._width); \
                     ptrs+=img._width; \
                     if (endian) cimg::invert_endianness(raw._data,raw._width); \
                     cimg::fwrite(raw._data,raw._width,nfile); \
-                    const unsigned int skipxe = (W - 1 - nx1)*sizeof(Tss); \
+                    const ulongT skipxe = (W - 1 - nx1)*sizeof(Tss); \
                     if (skipxe) cimg::fseek(nfile,skipxe,SEEK_CUR); \
                   } \
-                  const unsigned int skipye = (H - 1 - ny1)*W*sizeof(Tss); \
+                  const ulongT skipye = (H - 1 - ny1)*W*sizeof(Tss); \
                   if (skipye) cimg::fseek(nfile,skipye,SEEK_CUR); \
+                  ptrs+=(ulongT)(y1 - ny1)*img._width; \
                 } \
-                const unsigned int skipze = (D - 1 - nz1)*W*H*sizeof(Tss); \
+                const ulongT skipze = (D - 1 - nz1)*W*H*sizeof(Tss); \
                 if (skipze) cimg::fseek(nfile,skipze,SEEK_CUR); \
+                ptrs+=(ulongT)(z1 - nz1)*img._width*img._height; \
               } \
-              const unsigned int skipve = (C - 1 - nc1)*W*H*D*sizeof(Tss); \
-              if (skipve) cimg::fseek(nfile,skipve,SEEK_CUR); \
+              const ulongT skipve = (C - 1 - nc1)*W*H*D*sizeof(Tss); \
+              cimg::fseek(nfile,skipve,SEEK_CUR); /* Mandatory between a write and a read, even if skipve==0 */ \
             } \
           } \
         } \

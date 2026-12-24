@@ -32735,7 +32735,11 @@ namespace cimg_library {
           res[i] = lmp(x,y,z,c);
         }
         lmp.end_t();
-        cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+        cimg_pragma_openmp(barrier)
+        if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+          if (omp_get_thread_num()==k) lmp.merge(mp);
+          cimg_pragma_openmp(barrier)
+        }
         if (&lmp!=&mp) delete &lmp;
       }
 #else
@@ -35286,7 +35290,11 @@ namespace cimg_library {
 
                 if (!is_error_expr) {
                   lmp.end_t();
-                  cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+                  cimg_pragma_openmp(barrier)
+                  if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+                    if (omp_get_thread_num()==k) lmp.merge(mp);
+                    cimg_pragma_openmp(barrier)
+                  }
                 }
                 if (&lmp!=&mp) delete &lmp;
               }
@@ -35337,7 +35345,11 @@ namespace cimg_library {
 
                 if (!is_error_expr) {
                   lmp.end_t();
-                  cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+                  cimg_pragma_openmp(barrier)
+                  if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+                    if (omp_get_thread_num()==k) lmp.merge(mp);
+                    cimg_pragma_openmp(barrier)
+                  }
                 }
                 if (&lmp!=&mp) delete &lmp;
               }

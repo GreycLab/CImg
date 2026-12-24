@@ -47178,7 +47178,7 @@ namespace cimg_library {
               const float n_score = _matchpatch(in_this,in_patch,penalty,patch_width,patch_height,patch_depth,_spectrum,
                                                 xp,yp,zp,u - cx1,v - cy1,w - cz1,
                                                 u,v,w,_patch_penalization,allow_identity,cimg::type<float>::inf());
-              if (n_score!=p_score) { score(x,y,z) = n_score; is_updated(x,y) = 3; }
+              if (n_score!=p_score) { score(x,y,z) = n_score; is_updated(x,y,z) = 3; }
             }
         }
 

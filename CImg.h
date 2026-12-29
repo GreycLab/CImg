@@ -4351,6 +4351,31 @@ namespace cimg_library {
       cimg::mutex(4,0);
     }
 
+    // Seed of each thread of a parallel random loop: with several threads, the state that
+    // cimg::_rand() would give, without modifying the global state, so that it does not
+    // depend on the order in which the threads arrive.
+    inline cimg_uint64 _rand_omp_begin() {
+#if cimg_use_openmp!=0
+      if (omp_get_num_threads()>1) {
+        cimg::mutex(4);
+        cimg_uint64 x = cimg::rng();
+        cimg::mutex(4,0);
+        cimg::_rand(&x);
+        return x;
+      }
+#endif
+      return (cimg::_rand(),cimg::rng());
+    }
+
+    // End of a parallel random loop, after the barrier of its omp for: with several threads,
+    // only thread 0 writes its state back (instead of the last thread to finish).
+    inline void _rand_omp_end(const cimg_uint64 rng) {
+#if cimg_use_openmp!=0
+      if (omp_get_num_threads()>1 && omp_get_thread_num()) return;
+#endif
+      cimg::srand(rng);
+    }
+
     inline double rand(const double val_min, const double val_max, cimg_uint64 *const p_rng) {
       return val_min + (val_max - val_min)*cimg::_rand(p_rng)/~0U;
     }
@@ -16216,7 +16241,7 @@ namespace cimg_library {
         result(mem._data + (mp.result - mp.mem._data)),
         result_end(mp.result_end?mem._data + (mp.result_end - mp.mem._data):0),
         user_macro(0),
-        rng((cimg::_rand(),cimg::rng())) {
+        rng(mp.rng) {
 
 #if cimg_use_openmp!=0
         mem[_cimg_mp_slot_t] = (double)omp_get_thread_num();
@@ -32735,7 +32760,11 @@ namespace cimg_library {
           res[i] = lmp(x,y,z,c);
         }
         lmp.end_t();
-        cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+        cimg_pragma_openmp(barrier)
+        if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+          if (omp_get_thread_num()==k) lmp.merge(mp);
+          cimg_pragma_openmp(barrier)
+        }
         if (&lmp!=&mp) delete &lmp;
       }
 #else
@@ -35286,7 +35315,11 @@ namespace cimg_library {
 
                 if (!is_error_expr) {
                   lmp.end_t();
-                  cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+                  cimg_pragma_openmp(barrier)
+                  if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+                    if (omp_get_thread_num()==k) lmp.merge(mp);
+                    cimg_pragma_openmp(barrier)
+                  }
                 }
                 if (&lmp!=&mp) delete &lmp;
               }
@@ -35337,7 +35370,11 @@ namespace cimg_library {
 
                 if (!is_error_expr) {
                   lmp.end_t();
-                  cimg_pragma_openmp(barrier) cimg_pragma_openmp(critical) { lmp.merge(mp); }
+                  cimg_pragma_openmp(barrier)
+                  if (mp.memmerge) for (int k = 1; k<omp_get_num_threads(); ++k) { // Merge in thread order
+                    if (omp_get_thread_num()==k) lmp.merge(mp);
+                    cimg_pragma_openmp(barrier)
+                  }
                 }
                 if (&lmp!=&mp) delete &lmp;
               }
@@ -35689,23 +35726,23 @@ namespace cimg_library {
     CImg<T>& rand(const T& val_min, const T& val_max) {
       const float delta = (float)val_max - (float)val_min + (cimg::type<T>::is_float()?0:1);
       if (cimg::type<T>::is_float()) cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = (T)(val_min + delta*cimg::rand(1,&rng));
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         } else cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = std::min(val_max,(T)(val_min + delta*cimg::rand(1,&rng)));
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       return *this;
     }
@@ -35747,7 +35784,7 @@ namespace cimg_library {
 
       // Generate random numbers.
       cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),524288)) {
-        cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+        cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
         rng+=omp_get_thread_num();
@@ -35759,7 +35796,7 @@ namespace cimg_library {
             ind = _ind==prec?0:_ind;
           _data[off] = (T)icdf[ind];
         }
-        cimg::srand(rng);
+        cimg::_rand_omp_end(rng);
       }
       return *this;
     }
@@ -35816,7 +35853,7 @@ namespace cimg_library {
       switch (noise_type) {
       case 0 : { // Gaussian noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35828,12 +35865,12 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 1 : { // Uniform noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35845,7 +35882,7 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 2 : { // Salt & Pepper noise
@@ -35855,32 +35892,32 @@ namespace cimg_library {
           else { m = (Tfloat)cimg::type<T>::min(); M = (Tfloat)cimg::type<T>::max(); }
         }
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) if (cimg::rand(100,&rng)<namplitude) _data[off] = (T)(cimg::rand(1,&rng)<0.5?M:m);
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
           }
       } break;
       case 3 : { // Poisson Noise
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
 #endif
           cimg_pragma_openmp(for)
           cimg_rofoff(*this,off) _data[off] = (T)cimg::prand(_data[off],&rng);
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       case 4 : { // Rice noise
         const Tfloat sqrt2 = (Tfloat)std::sqrt(2.);
         cimg_pragma_openmp(parallel cimg_openmp_if_size(size(),131072)) {
-          cimg_uint64 rng = (cimg::_rand(),cimg::rng());
+          cimg_uint64 rng = cimg::_rand_omp_begin();
 
 #if cimg_use_openmp!=0
           rng+=omp_get_thread_num();
@@ -35896,7 +35933,7 @@ namespace cimg_library {
             if (val<vmin) val = vmin;
             _data[off] = (T)val;
           }
-          cimg::srand(rng);
+          cimg::_rand_omp_end(rng);
         }
       } break;
       default :
@@ -40326,6 +40363,16 @@ namespace cimg_library {
                                     cimg_instance,
                                     p_warp._width,p_warp._height,p_warp._depth,p_warp._spectrum,p_warp._data);
 
+      if (cimg::type<t>::is_float()) { // Sanity check: avoid inf and NaN in warping field
+        bool has_nonfinite = false;
+        cimg_for(p_warp,ptr,t) if (!cimg::type<t>::is_finite(*ptr)) { has_nonfinite = true; break; }
+        if (has_nonfinite) {
+          CImg<t> _p_warp(p_warp,false);
+          cimg_for(_p_warp,ptr,t) if (!cimg::type<t>::is_finite(*ptr)) *ptr = (t)-1e9; // hors image
+          return get_warp(_p_warp,mode,interpolation,boundary_conditions);
+        }
+      }
+
       CImg<T> res(p_warp._width,p_warp._height,p_warp._depth,_spectrum);
       CImg<uintT> accu;
 
@@ -40945,6 +40992,7 @@ namespace cimg_library {
               }
             }
         } else if (mode==2) { // Forward-absolute warp
+          accu.assign(res._width,res._height,res._depth,1,0);
           res.fill((T)0);
           if (interpolation>=1) // Linear interpolation
             cimg_forYZC(res,y,z,c) {
@@ -47167,7 +47215,7 @@ namespace cimg_library {
               const float n_score = _matchpatch(in_this,in_patch,penalty,patch_width,patch_height,patch_depth,_spectrum,
                                                 xp,yp,zp,u - cx1,v - cy1,w - cz1,
                                                 u,v,w,_patch_penalization,allow_identity,cimg::type<float>::inf());
-              if (n_score!=p_score) { score(x,y,z) = n_score; is_updated(x,y) = 3; }
+              if (n_score!=p_score) { score(x,y,z) = n_score; is_updated(x,y,z) = 3; }
             }
         }
 
@@ -69147,7 +69195,7 @@ namespace cimg_library {
                                   cimglist_instance, \
                                   W,H,D,C,l,filename?filename:"(FILE*)"); \
           if (W*H*D*C>0) { \
-            if (l<n0 || x0>=W || y0>=H || z0>=D || c0>=D) cimg::fseek(nfile,W*H*D*C*sizeof(Tss),SEEK_CUR); \
+            if (l<n0 || x0>=W || y0>=H || z0>=D || c0>=C) cimg::fseek(nfile,W*H*D*C*sizeof(Tss),SEEK_CUR); \
             else { \
               const CImg<T>& img = (*this)[l - n0]; \
               const T *ptrs = img._data; \
@@ -69161,32 +69209,34 @@ namespace cimg_library {
                 nz1 = z1>=D?D - 1:z1, \
                 nc1 = c1>=C?C - 1:c1; \
               CImg<Tss> raw(1 + nx1 - x0); \
-              const unsigned int skipvb = c0*W*H*D*sizeof(Tss); \
-              if (skipvb) cimg::fseek(nfile,skipvb,SEEK_CUR); \
+              const ulongT skipvb = c0*W*H*D*sizeof(Tss); \
+              cimg::fseek(nfile,skipvb,SEEK_CUR); /* Mandatory between a read and a write, even if skipvb==0 */ \
               for (unsigned int v = 1 + nc1 - c0; v; --v) { \
-                const unsigned int skipzb = z0*W*H*sizeof(Tss); \
+                const ulongT skipzb = z0*W*H*sizeof(Tss); \
                 if (skipzb) cimg::fseek(nfile,skipzb,SEEK_CUR); \
                 for (unsigned int z = 1 + nz1 - z0; z; --z) { \
-                  const unsigned int skipyb = y0*W*sizeof(Tss); \
+                  const ulongT skipyb = y0*W*sizeof(Tss); \
                   if (skipyb) cimg::fseek(nfile,skipyb,SEEK_CUR); \
                   for (unsigned int y = 1 + ny1 - y0; y; --y) { \
-                    const unsigned int skipxb = x0*sizeof(Tss); \
+                    const ulongT skipxb = x0*sizeof(Tss); \
                     if (skipxb) cimg::fseek(nfile,skipxb,SEEK_CUR); \
                     raw.assign(ptrs, raw._width); \
                     ptrs+=img._width; \
                     if (endian) cimg::invert_endianness(raw._data,raw._width); \
                     cimg::fwrite(raw._data,raw._width,nfile); \
-                    const unsigned int skipxe = (W - 1 - nx1)*sizeof(Tss); \
+                    const ulongT skipxe = (W - 1 - nx1)*sizeof(Tss); \
                     if (skipxe) cimg::fseek(nfile,skipxe,SEEK_CUR); \
                   } \
-                  const unsigned int skipye = (H - 1 - ny1)*W*sizeof(Tss); \
+                  const ulongT skipye = (H - 1 - ny1)*W*sizeof(Tss); \
                   if (skipye) cimg::fseek(nfile,skipye,SEEK_CUR); \
+                  ptrs+=(ulongT)(y1 - ny1)*img._width; \
                 } \
-                const unsigned int skipze = (D - 1 - nz1)*W*H*sizeof(Tss); \
+                const ulongT skipze = (D - 1 - nz1)*W*H*sizeof(Tss); \
                 if (skipze) cimg::fseek(nfile,skipze,SEEK_CUR); \
+                ptrs+=(ulongT)(z1 - nz1)*img._width*img._height; \
               } \
-              const unsigned int skipve = (C - 1 - nc1)*W*H*D*sizeof(Tss); \
-              if (skipve) cimg::fseek(nfile,skipve,SEEK_CUR); \
+              const ulongT skipve = (C - 1 - nc1)*W*H*D*sizeof(Tss); \
+              cimg::fseek(nfile,skipve,SEEK_CUR); /* Mandatory between a write and a read, even if skipve==0 */ \
             } \
           } \
         } \

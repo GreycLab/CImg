@@ -53784,42 +53784,48 @@ namespace cimg_library {
                     if (min_gap<(float)inf) {
                       left_padding = -std::min(max_probe,(int)std::floor(min_gap));
 
-                      // Add optical breathing room between parallel vertical stems (e.g., "II", "ll", "HI", "mn").
-                      int tight_rows = 0;
-                      const int Hmin = std::min(Hhorizon,mh);
-                      for (int k = 0; k<Hhorizon; ++k)
-                        if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
-                      const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
-                      if (wall_ratio>0.55f)
-                        left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
+                      // Add optical breathing room between parallel vertical stems (e.g., "II", "ll", "HI", "mn")
+                      // only when the glyphs actually end up within ~padding_x after kerning.
+                      if ((int)std::floor(min_gap)<=max_probe) {
+                        int tight_rows = 0;
+                        const int Hmin = std::min(Hhorizon,mh);
+                        for (int k = 0; k<Hhorizon; ++k)
+                          if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
+                        const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
+                        if (wall_ratio>0.55f)
+                          left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
+                      }
                     }
                   }
 
                   if (o_ch) {
                     const bool is_sym_ch =
                       (ch=='_' || ch=='-' || ch=='+' || ch=='=' || ch=='*' ||
-                       ch=='<' || ch=='>' || ch=='~' || ch=='^' || ch=='|');
+                       ch=='<' || ch=='>' || ch=='~' || ch=='^' || ch=='|' ||
+                       ch==':' || ch==';' || ch=='!' || ch=='?');
                     const bool is_sym_och =
                       (o_ch=='_' || o_ch=='-' || o_ch=='+' || o_ch=='=' || o_ch=='*' ||
-                       o_ch=='<' || o_ch=='>' || o_ch=='~' || o_ch=='^' || o_ch=='|');
+                       o_ch=='<' || o_ch=='>' || o_ch=='~' || o_ch=='^' || o_ch=='|' ||
+                       o_ch==':' || o_ch==';' || o_ch=='!' || o_ch=='?');
+                    const bool is_small_ch =
+                      (ch=='.' || ch==',' || ch=='\'' || ch=='"' || ch=='`');
+                    const bool is_small_och =
+                      (o_ch=='.' || o_ch==',' || o_ch=='\'' || o_ch=='"' || o_ch=='`');
                     const int min_body_rows = std::max(3,H/4);
 
-                    // Prevent negative kerning on structural/math symbols, between digits,
+                    // Keep consistent spacing between consecutive digits (avoid wall_ratio jitter on "11" vs "88").
+                    if (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9')
+                      left_padding = 0;
+                    // Prevent negative kerning on structural/math symbols, English punctuation (:, ;, !, ?),
                     // or on decimal/grouping punctuation after digits.
-                    if (is_sym_ch || is_sym_och ||
-                        (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9') ||
-                        ((ch=='.' || ch==',') && o_ch>='0' && o_ch<='9'))
+                    else if (is_sym_ch || is_sym_och ||
+                             ((ch=='.' || ch==',') && o_ch>='0' && o_ch<='9'))
                       left_padding = std::max(0,left_padding);
-                    // Restrict negative kerning when either glyph only occupies a thin vertical band
-                    // (e.g. '.', ',', '\'', '"', '`') to prevent tucking under bowls/overhangs.
-                    else if (ch_active_rows<min_body_rows || (o_active_rows>0 && o_active_rows<min_body_rows))
+                    // Restrict negative kerning when either glyph is a small mark or occupies a thin vertical band
+                    // to prevent tucking under bowls/overhangs across all font sizes.
+                    else if (is_small_ch || is_small_och ||
+                             ch_active_rows<min_body_rows || (o_active_rows>0 && o_active_rows<min_body_rows))
                       left_padding = std::max(-padding_x,left_padding);
-
-                    // Optional thin space before double punctuation (French typographic convention),
-                    // preserving "::" and numeric ratios like "12:30".
-                    if ((ch==':' || ch==';' || ch=='!' || ch=='?') &&
-                        o_ch!=ch && !(ch==':' && o_ch>='0' && o_ch<='9'))
-                      left_padding = std::max(left_padding,padding_x);
 
                     left_paddings[i] = left_padding;
                   }

@@ -24269,7 +24269,13 @@ namespace cimg_library {
         for (p_code = p_begin; p_code<p_end; ++p_code) {
           opcode._data = p_code->_data;
           const ulongT func = opcode[0], target = opcode[1];
-          mem[target] = (*(mp_func)func)(*this);
+          switch (func) {
+          case 0 : mem[target] = mem[opcode[2]] + mem[opcode[3]]; break; // inline add
+          case 1 : mem[target] = mem[opcode[2]] - mem[opcode[3]]; break; // inline sub
+          case 2 : mem[target] = mem[opcode[2]]*mem[opcode[3]]; break; // inline mul
+          case 3 : mem[target] = mem[opcode[2]]/mem[opcode[3]]; break; // inline div
+          default : mem[target] = (*(mp_func)func)(*this);
+          }
         }
       }
 
@@ -24929,6 +24935,10 @@ namespace cimg_library {
 
       void add_opcode(mp_func func,
                       const ulongT e0, const ulongT e1, const ulongT e2) {
+        if (func==mp_add) func = (mp_func)0;
+        else if (func==mp_sub) func = (mp_func)1;
+        else if (func==mp_mul) func = (mp_func)2;
+        else if (func==mp_div) func = (mp_func)3;
         CImg<ulongT>::vector((ulongT)func,e0,e1,e2).move_to(code);
       }
 
@@ -53687,16 +53697,11 @@ namespace cimg_library {
       CImg<intT> left_paddings(text_length,1,1,1,0);
       const CImg<t> empty = CImg<t>::empty();
 
-      if (is_empty() || is_native_font) {
+      {
         // Pre-compute necessary size of the image as well as left paddings of each character.
-        const int inf = 1 << 20;
-        CImg<intT> L, R, right_horizon;
-        CImg<float> row_min;
-        if (is_native_font) {
-          L.assign(H,1,1,1); R.assign(H,1,1,1);
-          right_horizon.assign(H,1,1,1,-inf);
-          row_min.assign(H,1,1,1);
-        }
+        const int inf = 1<<20;
+        CImg<intT> L(H,1,1,1), R(H,1,1,1), right_horizon(H,1,1,1,-inf);
+        CImg<float> row_min(H,1,1,1);
         bool has_o_R = false;
         int o_active_rows = 0;
         x = y = w = 0;
@@ -53712,135 +53717,160 @@ namespace cimg_library {
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            if (is_native_font) right_horizon.fill(-inf);
+            right_horizon.fill(-inf);
             break;
           case '\t' :
             if (font._width>32) x+=4*font[32]._width; else x+=4*font[0]._width;
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            if (is_native_font) right_horizon.fill(-inf);
+            right_horizon.fill(-inf);
             break;
           case ' ' :
             if (font._width>32) x+=font[32]._width; else x+=font[0]._width;
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            if (is_native_font) right_horizon.fill(-inf);
+            right_horizon.fill(-inf);
             break;
           default : if (ch<font._width && font[ch]) {
               int left_padding = 0;
-              if (is_native_font) { // Determine left padding for native fonts using 2D optical kerning
-                const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
-                if (mask) {
-                  const int mh = (int)mask._height, mw = (int)mask._width;
-                  if ((int)L._width<mh) L.assign(mh,1,1,1);
-                  if ((int)R._width<mh) R.assign(mh,1,1,1);
-                  if ((int)row_min._width<mh) row_min.assign(mh,1,1,1);
-                  if ((int)right_horizon._width<mh) {
-                    CImg<intT> tmp(mh,1,1,1,-inf);
+              const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
+              const CImg<t> &kimg = mask?mask:font[ch];
+              if (kimg) {
+                const int mh = (int)kimg._height, mw = (int)kimg._width, ms = (int)kimg._spectrum;
+                if ((int)L._width<mh) L.assign(mh,1,1,1);
+                if ((int)R._width<mh) R.assign(mh,1,1,1);
+                if ((int)row_min._width<mh) row_min.assign(mh,1,1,1);
+                if ((int)right_horizon._width<mh) {
+                  CImg<intT> tmp(mh,1,1,1,-inf);
+                  if (right_horizon._width)
                     std::memcpy(tmp._data,right_horizon._data,right_horizon._width*sizeof(intT));
-                    right_horizon.swap(tmp);
-                  }
-                  const t alpha_thresh = (t)24;
-                  int ch_active_rows = 0;
+                  right_horizon.swap(tmp);
+                }
+                const t alpha_thresh = (t)24;
+                int ch_active_rows = 0, min_L = inf;
 
-                  // Extract left and right contour profiles of the current glyph in a single pass.
+                // Extract left and right contour profiles of the current glyph in a single pass.
+                if (ms==1) {
                   for (int k = 0; k<mh; ++k) {
                     int l = inf, r = inf;
-                    for (int dx = 0; dx<mw; ++dx) if (mask(dx,k)>=alpha_thresh) { l = dx; break; }
+                    for (int dx = 0; dx<mw; ++dx) if (kimg(dx,k)>=alpha_thresh) { l = dx; break; }
                     if (l<inf) {
                       ++ch_active_rows;
-                      for (int dx = 0; dx<mw; ++dx) if (mask(mw - 1 - dx,k)>=alpha_thresh) { r = dx; break; }
+                      if (l<min_L) min_L = l;
+                      for (int dx = 0; dx<mw; ++dx) if (kimg(mw - 1 - dx,k)>=alpha_thresh) { r = dx; break; }
                     }
                     L[k] = l; R[k] = r;
                   }
-
-                  const int Hhorizon = (int)right_horizon._width;
-                  if (o_ch && has_o_R) {
-                    const int max_probe = std::max(2,H/6), ry = std::max(padding_x,(H + 5)/10);
-                    float min_gap = (float)inf;
-                    int active_rows = 0;
-
-                    // Compute 2D chamfer minimum distance against cumulative right horizon.
-                    for (int k = 0; k<Hhorizon; ++k) {
-                      row_min[k] = (float)inf;
-                      if (right_horizon[k]<=-inf/2) continue;
-                      const int prev_gap = x - right_horizon[k];
-                      const int k0 = std::max(0,k - ry), k1 = std::min(mh - 1,k + ry);
-                      float rmin = (float)inf;
-                      for (int k2 = k0; k2<=k1; ++k2) {
-                        if (L[k2]>=inf) continue;
-                        const float d = prev_gap + L[k2] + 0.75f*std::abs(k2 - k);
-                        if (d<rmin) rmin = d;
-                      }
-                      if (rmin<(float)inf) {
-                        row_min[k] = rmin;
-                        ++active_rows;
-                        if (rmin<min_gap) min_gap = rmin;
-                      }
-                    }
-
-                    if (min_gap<(float)inf) {
-                      left_padding = -std::min(max_probe,(int)std::floor(min_gap));
-
-                      // Add optical breathing room between parallel vertical stems (e.g., "II", "ll", "HI", "mn")
-                      // only when the glyphs actually end up within ~padding_x after kerning.
-                      if ((int)std::floor(min_gap)<=max_probe) {
-                        int tight_rows = 0;
-                        const int Hmin = std::min(Hhorizon,mh);
-                        for (int k = 0; k<Hhorizon; ++k)
-                          if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
-                        const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
-                        if (wall_ratio>0.55f)
-                          left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
-                      }
-                    }
-                  }
-
-                  if (o_ch) {
-                    const bool is_sym_ch =
-                      (ch=='_' || ch=='-' || ch=='+' || ch=='=' || ch=='*' ||
-                       ch=='<' || ch=='>' || ch=='~' || ch=='^' || ch=='|' ||
-                       ch==':' || ch==';' || ch=='!' || ch=='?');
-                    const bool is_sym_och =
-                      (o_ch=='_' || o_ch=='-' || o_ch=='+' || o_ch=='=' || o_ch=='*' ||
-                       o_ch=='<' || o_ch=='>' || o_ch=='~' || o_ch=='^' || o_ch=='|' ||
-                       o_ch==':' || o_ch==';' || o_ch=='!' || o_ch=='?');
-                    const bool is_small_ch =
-                      (ch=='.' || ch==',' || ch=='\'' || ch=='"' || ch=='`');
-                    const bool is_small_och =
-                      (o_ch=='.' || o_ch==',' || o_ch=='\'' || o_ch=='"' || o_ch=='`');
-                    const int min_body_rows = std::max(3,H/4);
-
-                    // Keep consistent spacing between consecutive digits (avoid wall_ratio jitter on "11" vs "88").
-                    if (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9')
-                      left_padding = 0;
-                    // Prevent negative kerning on structural/math symbols, English punctuation (:, ;, !, ?),
-                    // or on decimal/grouping punctuation after digits.
-                    else if (is_sym_ch || is_sym_och ||
-                             ((ch=='.' || ch==',') && o_ch>='0' && o_ch<='9'))
-                      left_padding = std::max(0,left_padding);
-                    // Restrict negative kerning when either glyph is a small mark or occupies a thin vertical band
-                    // to prevent tucking under bowls/overhangs across all font sizes.
-                    else if (is_small_ch || is_small_och ||
-                             ch_active_rows<min_body_rows || (o_active_rows>0 && o_active_rows<min_body_rows))
-                      left_padding = std::max(-padding_x,left_padding);
-
-                    left_paddings[i] = left_padding;
-                  }
-
-                  // Update cumulative right horizon with actual placed glyph contour.
-                  const int posx = x + left_padding + padding_x;
-                  for (int k = 0; k<mh; ++k)
-                    if (R[k]<inf) right_horizon[k] = std::max(right_horizon[k],posx + mw - R[k]);
-                  o_active_rows = ch_active_rows;
-                  has_o_R = true;
                 } else {
-                  has_o_R = false;
-                  o_active_rows = 0;
-                  right_horizon.fill(-inf);
+                  for (int k = 0; k<mh; ++k) {
+                    int l = inf, r = inf;
+                    for (int dx = 0; dx<mw; ++dx) {
+                      bool on = false;
+                      for (int c = 0; c<ms; ++c) if (kimg(dx,k,0,c)>=alpha_thresh) { on = true; break; }
+                      if (on) { l = dx; break; }
+                    }
+                    if (l<inf) {
+                      ++ch_active_rows;
+                      if (l<min_L) min_L = l;
+                      for (int dx = 0; dx<mw; ++dx) {
+                        bool on = false;
+                        for (int c = 0; c<ms; ++c) if (kimg(mw - 1 - dx,k,0,c)>=alpha_thresh) { on = true; break; }
+                        if (on) { r = dx; break; }
+                      }
+                    }
+                    L[k] = l; R[k] = r;
+                  }
                 }
+
+                const int Hhorizon = (int)right_horizon._width;
+                if (o_ch && has_o_R) {
+                  const int max_probe = std::max(2,H/4), ry = std::max(padding_x,(H + 5)/10);
+                  float min_gap = (float)inf;
+                  int active_rows = 0, min_prev_gap = inf;
+
+                  // Compute 2D chamfer minimum distance against cumulative right horizon.
+                  for (int k = 0; k<Hhorizon; ++k) {
+                    row_min[k] = (float)inf;
+                    if (right_horizon[k]<=-inf/2) continue;
+                    const int prev_gap = x - right_horizon[k];
+                    if (prev_gap<min_prev_gap) min_prev_gap = prev_gap;
+                    const int k0 = std::max(0,k - ry), k1 = std::min(mh - 1,k + ry);
+                    float rmin = (float)inf;
+                    for (int k2 = k0; k2<=k1; ++k2) {
+                      if (L[k2]>=inf) continue;
+                      const float d = prev_gap + L[k2] + 0.75f*std::abs(k2 - k);
+                      if (d<rmin) rmin = d;
+                    }
+                    if (rmin<(float)inf) {
+                      row_min[k] = rmin;
+                      ++active_rows;
+                      if (rmin<min_gap) min_gap = rmin;
+                    }
+                  }
+
+                  if (min_gap<(float)inf) {
+                    const int sidebearings = (min_prev_gap<inf && min_L<inf)?(min_prev_gap + min_L):0;
+                    const int overhang = std::max(0,(int)std::floor(min_gap) - sidebearings);
+                    left_padding = -(sidebearings + std::min(max_probe,overhang));
+
+                    // Add optical breathing room between parallel vertical stems (e.g., "II", "ll", "HI", "mn")
+                    // only when the glyphs actually end up within ~padding_x after kerning.
+                    if (overhang<=max_probe) {
+                      int tight_rows = 0;
+                      const int Hmin = std::min(Hhorizon,mh);
+                      for (int k = 0; k<Hhorizon; ++k)
+                        if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
+                      const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
+                      if (wall_ratio>0.55f)
+                        left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
+                    }
+                  }
+                }
+
+                if (o_ch) {
+                  const bool is_sym_ch =
+                    (ch=='_' || ch=='-' || ch=='+' || ch=='=' || ch=='*' ||
+                     ch=='<' || ch=='>' || ch=='~' || ch=='^' || ch=='|' ||
+                     ch==':' || ch==';' || ch=='!' || ch=='?');
+                  const bool is_sym_och =
+                    (o_ch=='_' || o_ch=='-' || o_ch=='+' || o_ch=='=' || o_ch=='*' ||
+                     o_ch=='<' || o_ch=='>' || o_ch=='~' || o_ch=='^' || o_ch=='|' ||
+                     o_ch==':' || o_ch==';' || o_ch=='!' || o_ch=='?');
+                  const bool is_small_ch =
+                    (ch=='.' || ch==',' || ch=='\'' || ch=='"' || ch=='`');
+                  const bool is_small_och =
+                    (o_ch=='.' || o_ch==',' || o_ch=='\'' || o_ch=='"' || o_ch=='`');
+                  const int min_body_rows = std::max(3,H/4);
+
+                  // Keep consistent spacing between consecutive digits (avoid wall_ratio jitter on "11" vs "88").
+                  if (ch>='0' && ch<='9' && o_ch>='0' && o_ch<='9')
+                    left_padding = 0;
+                  // Prevent negative kerning on structural/math symbols, English punctuation (:, ;, !, ?),
+                  // or on decimal/grouping punctuation after digits.
+                  else if (is_sym_ch || is_sym_och ||
+                           ((ch=='.' || ch==',') && o_ch>='0' && o_ch<='9'))
+                    left_padding = std::max(0,left_padding);
+                  // Restrict negative kerning when either glyph is a small mark or occupies a thin vertical band
+                  // to prevent tucking under bowls/overhangs across all font sizes.
+                  else if (is_small_ch || is_small_och ||
+                           ch_active_rows<min_body_rows || (o_active_rows>0 && o_active_rows<min_body_rows))
+                    left_padding = std::max(-padding_x,left_padding);
+
+                  left_paddings[i] = left_padding;
+                }
+
+                // Update cumulative right horizon with actual placed glyph contour.
+                const int posx = x + left_padding + padding_x;
+                for (int k = 0; k<mh; ++k)
+                  if (R[k]<inf) right_horizon[k] = std::max(right_horizon[k],posx + mw - R[k]);
+                o_active_rows = ch_active_rows;
+                has_o_R = true;
+              } else {
+                has_o_R = false;
+                o_active_rows = 0;
+                right_horizon.fill(-inf);
               }
               x = std::max(x,x + left_padding + (int)font[ch]._width + padding_x);
               o_ch = ch;
@@ -53870,25 +53900,45 @@ namespace cimg_library {
         } break;
         default : if (ch<font._width) {
             if (font[ch]) {
-              CImg<T> letter = font[ch];
+              CImg<T> letter = font[ch], base_letter;
               const CImg<t> &mask = ch + 256U<font._width?font[ch + 256]:empty;
+              CImg<t> auto_mask;
+              if (!mask && left_paddings[i]<0) {
+                auto_mask.assign(letter._width,letter._height,1,1,(t)0);
+                for (int ly = 0; ly<(int)letter._height; ++ly)
+                  for (int lx = 0; lx<(int)letter._width; ++lx) {
+                    float m = 0;
+                    for (int lc = 0; lc<(int)letter._spectrum; ++lc) {
+                      const float v = (float)letter(lx,ly,0,lc);
+                      if (v>m) m = v;
+                    }
+                    auto_mask(lx,ly) = (t)std::min(255.f,m);
+                    if (m>0) {
+                      const float inv = 255.f/m;
+                      for (int lc = 0; lc<(int)letter._spectrum; ++lc)
+                        letter(lx,ly,0,lc) = (T)std::min(255.f,(float)letter(lx,ly,0,lc)*inv);
+                    }
+                  }
+                base_letter = letter;
+              }
+              const CImg<t> &active_mask = mask?mask:auto_mask;
               const int posx = x + left_paddings[i] + padding_x;
 
               for (unsigned int c = 0; c<_spectrum; c+=letter._spectrum) {
-                if (c) letter = font[ch];
+                if (c) { if (base_letter) letter = base_letter; else letter = font[ch]; }
                 const unsigned int cmin = std::min(_spectrum - c,letter._spectrum);
                 for (unsigned int d = 0; d<cmin; ++d)
                   if (foreground_color[c + d]!=255)
                     letter.get_shared_channel(d)*=foreground_color[c + d]/255.f;
 
-                if (mask) { // Letter with alpha
+                if (active_mask) { // Letter with alpha
                   // Only extend background beyond current cursor x to avoid erasing previous
                   // glyphs on negative kerning.
                   if (background_color && posx + (int)letter._width>x)
                     for (unsigned int d = 0; d<cmin; ++d)
                       draw_rectangle(x,y,0,c + d,posx + letter._width - 1,y + letter._height - 1,0,c + d,
                                      background_color[c + d],opacity);
-                  draw_image(posx,y,0,c,letter,mask,opacity,255.f);
+                  draw_image(posx,y,0,c,letter,active_mask,opacity,255.f);
                 } else // Letter without alpha.
                   draw_image(posx,y,0,c,letter,opacity);
               }

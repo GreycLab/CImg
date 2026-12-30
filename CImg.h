@@ -59115,7 +59115,7 @@ namespace cimg_library {
               const t *ptr = buf;
               for (unsigned int rr = row; rr<std::min((unsigned int)(row + th),(unsigned int)ny); ++rr)
                 for (unsigned int cc = col; cc<std::min((unsigned int)(col + tw),(unsigned int)nx); ++cc)
-                  (*this)(cc,rr,vv) = (T)*(ptr++);
+                  (*this)(cc,rr,vv) = (T)ptr[(rr - row)*tw + (cc - col)];
             }
         _TIFFfree(buf);
       }

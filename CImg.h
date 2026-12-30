@@ -24269,13 +24269,7 @@ namespace cimg_library {
         for (p_code = p_begin; p_code<p_end; ++p_code) {
           opcode._data = p_code->_data;
           const ulongT func = opcode[0], target = opcode[1];
-          switch (func) {
-          case 0 : mem[target] = mem[opcode[2]] + mem[opcode[3]]; break; // inline add
-          case 1 : mem[target] = mem[opcode[2]] - mem[opcode[3]]; break; // inline sub
-          case 2 : mem[target] = mem[opcode[2]]*mem[opcode[3]]; break; // inline mul
-          case 3 : mem[target] = mem[opcode[2]]/mem[opcode[3]]; break; // inline div
-          default : mem[target] = (*(mp_func)func)(*this);
-          }
+          mem[target] = (*(mp_func)func)(*this);
         }
       }
 
@@ -24935,10 +24929,6 @@ namespace cimg_library {
 
       void add_opcode(mp_func func,
                       const ulongT e0, const ulongT e1, const ulongT e2) {
-        if (func==mp_add) func = (mp_func)0;
-        else if (func==mp_sub) func = (mp_func)1;
-        else if (func==mp_mul) func = (mp_func)2;
-        else if (func==mp_div) func = (mp_func)3;
         CImg<ulongT>::vector((ulongT)func,e0,e1,e2).move_to(code);
       }
 

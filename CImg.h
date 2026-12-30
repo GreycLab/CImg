@@ -53699,8 +53699,8 @@ namespace cimg_library {
 
       {
         // Pre-compute necessary size of the image as well as left paddings of each character.
-        const int inf = 1<<20;
-        CImg<intT> L(H,1,1,1), R(H,1,1,1), right_horizon(H,1,1,1,-inf);
+        const int max_gap = (int)(~0U>>2);
+        CImg<intT> L(H,1,1,1), R(H,1,1,1), right_horizon(H,1,1,1,-max_gap);
         CImg<float> row_min(H,1,1,1);
         bool has_o_R = false;
         int o_active_rows = 0;
@@ -53717,21 +53717,21 @@ namespace cimg_library {
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            right_horizon.fill(-inf);
+            right_horizon.fill(-max_gap);
             break;
           case '\t' :
             if (font._width>32) x+=4*font[32]._width; else x+=4*font[0]._width;
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            right_horizon.fill(-inf);
+            right_horizon.fill(-max_gap);
             break;
           case ' ' :
             if (font._width>32) x+=font[32]._width; else x+=font[0]._width;
             o_ch = 0;
             has_o_R = false;
             o_active_rows = 0;
-            right_horizon.fill(-inf);
+            right_horizon.fill(-max_gap);
             break;
           default : if (ch<font._width && font[ch]) {
               int left_padding = 0;
@@ -53743,20 +53743,20 @@ namespace cimg_library {
                 if ((int)R._width<mh) R.assign(mh,1,1,1);
                 if ((int)row_min._width<mh) row_min.assign(mh,1,1,1);
                 if ((int)right_horizon._width<mh) {
-                  CImg<intT> tmp(mh,1,1,1,-inf);
+                  CImg<intT> tmp(mh,1,1,1,-max_gap);
                   if (right_horizon._width)
                     std::memcpy(tmp._data,right_horizon._data,right_horizon._width*sizeof(intT));
                   right_horizon.swap(tmp);
                 }
                 const t alpha_thresh = (t)24;
-                int ch_active_rows = 0, min_L = inf;
+                int ch_active_rows = 0, min_L = max_gap;
 
                 // Extract left and right contour profiles of the current glyph in a single pass.
                 if (ms==1) {
                   for (int k = 0; k<mh; ++k) {
-                    int l = inf, r = inf;
+                    int l = max_gap, r = max_gap;
                     for (int dx = 0; dx<mw; ++dx) if (kimg(dx,k)>=alpha_thresh) { l = dx; break; }
-                    if (l<inf) {
+                    if (l<max_gap) {
                       ++ch_active_rows;
                       if (l<min_L) min_L = l;
                       for (int dx = 0; dx<mw; ++dx) if (kimg(mw - 1 - dx,k)>=alpha_thresh) { r = dx; break; }
@@ -53765,13 +53765,13 @@ namespace cimg_library {
                   }
                 } else {
                   for (int k = 0; k<mh; ++k) {
-                    int l = inf, r = inf;
+                    int l = max_gap, r = max_gap;
                     for (int dx = 0; dx<mw; ++dx) {
                       bool on = false;
                       for (int c = 0; c<ms; ++c) if (kimg(dx,k,0,c)>=alpha_thresh) { on = true; break; }
                       if (on) { l = dx; break; }
                     }
-                    if (l<inf) {
+                    if (l<max_gap) {
                       ++ch_active_rows;
                       if (l<min_L) min_L = l;
                       for (int dx = 0; dx<mw; ++dx) {
@@ -53787,31 +53787,31 @@ namespace cimg_library {
                 const int Hhorizon = (int)right_horizon._width;
                 if (o_ch && has_o_R) {
                   const int max_probe = std::max(2,H/4), ry = std::max(padding_x,(H + 5)/10);
-                  float min_gap = (float)inf;
-                  int active_rows = 0, min_prev_gap = inf;
+                  float min_gap = (float)max_gap;
+                  int active_rows = 0, min_prev_gap = max_gap;
 
                   // Compute 2D chamfer minimum distance against cumulative right horizon.
                   for (int k = 0; k<Hhorizon; ++k) {
-                    row_min[k] = (float)inf;
-                    if (right_horizon[k]<=-inf/2) continue;
+                    row_min[k] = (float)max_gap;
+                    if (right_horizon[k]<=-max_gap/2) continue;
                     const int prev_gap = x - right_horizon[k];
                     if (prev_gap<min_prev_gap) min_prev_gap = prev_gap;
                     const int k0 = std::max(0,k - ry), k1 = std::min(mh - 1,k + ry);
-                    float rmin = (float)inf;
+                    float rmin = (float)max_gap;
                     for (int k2 = k0; k2<=k1; ++k2) {
-                      if (L[k2]>=inf) continue;
+                      if (L[k2]>=max_gap) continue;
                       const float d = prev_gap + L[k2] + 0.75f*std::abs(k2 - k);
                       if (d<rmin) rmin = d;
                     }
-                    if (rmin<(float)inf) {
+                    if (rmin<(float)max_gap) {
                       row_min[k] = rmin;
                       ++active_rows;
                       if (rmin<min_gap) min_gap = rmin;
                     }
                   }
 
-                  if (min_gap<(float)inf) {
-                    const int sidebearings = (min_prev_gap<inf && min_L<inf)?(min_prev_gap + min_L):0;
+                  if (min_gap<(float)max_gap) {
+                    const int sidebearings = (min_prev_gap<max_gap && min_L<max_gap)?(min_prev_gap + min_L):0;
                     const int overhang = std::max(0,(int)std::floor(min_gap) - sidebearings);
                     left_padding = -(sidebearings + std::min(max_probe,overhang));
 
@@ -53821,7 +53821,7 @@ namespace cimg_library {
                       int tight_rows = 0;
                       const int Hmin = std::min(Hhorizon,mh);
                       for (int k = 0; k<Hhorizon; ++k)
-                        if (row_min[k]<(float)inf && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
+                        if (row_min[k]<(float)max_gap && row_min[k] - min_gap<=0.75f*padding_x) ++tight_rows;
                       const float wall_ratio = (float)tight_rows/std::max(active_rows,Hmin/2);
                       if (wall_ratio>0.55f)
                         left_padding += std::max(1,(int)std::ceil(padding_x*(wall_ratio - 0.45f)/0.55f - 0.5f));
@@ -53864,13 +53864,13 @@ namespace cimg_library {
                 // Update cumulative right horizon with actual placed glyph contour.
                 const int posx = x + left_padding + padding_x;
                 for (int k = 0; k<mh; ++k)
-                  if (R[k]<inf) right_horizon[k] = std::max(right_horizon[k],posx + mw - R[k]);
+                  if (R[k]<max_gap) right_horizon[k] = std::max(right_horizon[k],posx + mw - R[k]);
                 o_active_rows = ch_active_rows;
                 has_o_R = true;
               } else {
                 has_o_R = false;
                 o_active_rows = 0;
-                right_horizon.fill(-inf);
+                right_horizon.fill(-max_gap);
               }
               x = std::max(x,x + left_padding + (int)font[ch]._width + padding_x);
               o_ch = ch;

@@ -71362,8 +71362,11 @@ namespace cimg_library {
           curl_easy_setopt(curl,CURLOPT_URL,url);
           curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,_cimg_curl_helper::fwrite_cb);
           curl_easy_setopt(curl,CURLOPT_WRITEDATA,(void*)file);
-          curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,0L);
-          curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,0L);
+          curl_easy_setopt(curl,CURLOPT_SSL_VERIFYPEER,1L);
+          curl_easy_setopt(curl,CURLOPT_SSL_VERIFYHOST,2L);
+#if cimg_OS==2 && LIBCURL_VERSION_NUM>=0x074700
+          curl_easy_setopt(curl,CURLOPT_SSL_OPTIONS,(long)CURLSSLOPT_NATIVE_CA); // Use the certificates of Windows
+#endif
           curl_easy_setopt(curl,CURLOPT_FOLLOWLOCATION,1L);
           curl_easy_setopt(curl,CURLOPT_MAXREDIRS,20L);
           curl_easy_setopt(curl,CURLOPT_USERAGENT,_user_agent);

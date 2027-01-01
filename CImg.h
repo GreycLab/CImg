@@ -57689,7 +57689,7 @@ namespace cimg_library {
                                     "load_bmp(): Specified filename is (null).",
                                     cimg_instance);
 
-      const ulongT fsiz = (ulongT)(file?cimg::fsize(file):cimg::fsize(filename));
+      const cimg_uint64 fsiz = (cimg_uint64)(file?cimg::fsize(file):cimg::fsize(filename));
       std::FILE *const nfile = file?file:cimg::fopen(filename,"rb");
       CImg<ucharT> header(54);
       cimg::fread(header._data,54,nfile);
@@ -57702,24 +57702,24 @@ namespace cimg_library {
       }
 
       // Read header (little-endian), computed on 64 bits to avoid signed overflows.
-      const longT
-        file_size = (longT)((unsigned int)header[0x02] | ((unsigned int)header[0x03]<<8) |
+      const cimg_int64
+        file_size = (cimg_int64)((unsigned int)header[0x02] | ((unsigned int)header[0x03]<<8) |
                             ((unsigned int)header[0x04]<<16) | ((unsigned int)header[0x05]<<24)),
-        offset = (longT)((unsigned int)header[0x0A] | ((unsigned int)header[0x0B]<<8) |
+        offset = (cimg_int64)((unsigned int)header[0x0A] | ((unsigned int)header[0x0B]<<8) |
                          ((unsigned int)header[0x0C]<<16) | ((unsigned int)header[0x0D]<<24)),
-        header_size = (longT)((unsigned int)header[0x0E] | ((unsigned int)header[0x0F]<<8) |
+        header_size = (cimg_int64)((unsigned int)header[0x0E] | ((unsigned int)header[0x0F]<<8) |
                               ((unsigned int)header[0x10]<<16) | ((unsigned int)header[0x11]<<24)),
-        dx = (longT)(int)((unsigned int)header[0x12] | ((unsigned int)header[0x13]<<8) |
+        dx = (cimg_int64)(int)((unsigned int)header[0x12] | ((unsigned int)header[0x13]<<8) |
                           ((unsigned int)header[0x14]<<16) | ((unsigned int)header[0x15]<<24)),
-        dy = (longT)(int)((unsigned int)header[0x16] | ((unsigned int)header[0x17]<<8) |
+        dy = (cimg_int64)(int)((unsigned int)header[0x16] | ((unsigned int)header[0x17]<<8) |
                           ((unsigned int)header[0x18]<<16) | ((unsigned int)header[0x19]<<24)),
-        compression = (longT)((unsigned int)header[0x1E] | ((unsigned int)header[0x1F]<<8) |
+        compression = (cimg_int64)((unsigned int)header[0x1E] | ((unsigned int)header[0x1F]<<8) |
                               ((unsigned int)header[0x20]<<16) | ((unsigned int)header[0x21]<<24));
-      longT nb_colors = (longT)((unsigned int)header[0x2E] | ((unsigned int)header[0x2F]<<8) |
+      cimg_int64 nb_colors = (cimg_int64)((unsigned int)header[0x2E] | ((unsigned int)header[0x2F]<<8) |
                                 ((unsigned int)header[0x30]<<16) | ((unsigned int)header[0x31]<<24));
       const int bpp = header[0x1C] + (header[0x1D]<<8);
 
-      if (file_size<=0 || (ulongT)file_size!=fsiz) {
+      if (file_size<=0 || (cimg_uint64)file_size!=fsiz) {
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
                               "load_bmp(): Invalid file_size %ld specified in filename '%s' (expected %lu).",
@@ -57768,12 +57768,12 @@ namespace cimg_library {
       }
 
       // Compute buffer sizes on 64 bits, with explicit overflow guards.
-      const ulongT
-        abs_dy = (ulongT)(dy<0?-dy:dy),
-        dx_bytes = ((ulongT)dx*(ulongT)bpp + 7)/8,
+      const cimg_uint64
+        abs_dy = (cimg_uint64)(dy<0?-dy:dy),
+        dx_bytes = ((cimg_uint64)dx*(cimg_uint64)bpp + 7)/8,
         align_bytes = (4 - dx_bytes%4)%4,
         row_bytes = dx_bytes + align_bytes,
-        cimg_iobuffer = (ulongT)24*1024*1024;
+        cimg_iobuffer = (cimg_uint64)24*1024*1024;
 
       // The file must contain all declared pixels: offset + dy*row_bytes <= file size.
       // (row_bytes>=4 and abs_dy>=1 here, so the division is safe and abs_dy*row_bytes cannot overflow.)
@@ -57785,10 +57785,10 @@ namespace cimg_library {
                               cimg_instance,
                               (unsigned long)fsiz,filename?filename:"(FILE*)",(long)dx,(long)dy);
       }
-      const ulongT
+      const cimg_uint64
         buf_size = abs_dy*row_bytes,
         min_data_size = buf_size - align_bytes;
-      if ((ulongT)offset>fsiz || min_data_size>fsiz - (ulongT)offset) {
+      if ((cimg_uint64)offset>fsiz || min_data_size>fsiz - (cimg_uint64)offset) {
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
                               "load_bmp(): File size %lu for filename '%s' is too small for "
@@ -57801,7 +57801,7 @@ namespace cimg_library {
 
       CImg<intT> colormap;
       if (bpp<16) {
-        const longT max_colors = (longT)1<<bpp;
+        const cimg_int64 max_colors = (cimg_int64)1<<bpp;
         if (nb_colors<=0 || nb_colors>max_colors) nb_colors = max_colors;
       } else nb_colors = 0;
       if (nb_colors) {
@@ -57809,7 +57809,7 @@ namespace cimg_library {
         cimg::fread(colormap._data,(unsigned int)nb_colors,nfile);
       }
 
-      const longT xoffset = offset - 14 - header_size - 4*nb_colors;
+      const cimg_int64 xoffset = offset - 14 - header_size - 4*nb_colors;
       if (xoffset<0 || xoffset>=file_size) {
         if (!file) cimg::fclose(nfile);
         throw CImgIOException(_cimg_instance
@@ -59501,34 +59501,34 @@ namespace cimg_library {
       const size_t pdim = (size_t)dimx*dimy*dimz*dimv;
       switch (datatype) {
       case 2 : {
-        CImg<ucharT> _buffer((unsigned int)pdim);
+        CImg<ucharT> _buffer(dimx,dimy,dimz,dimv);
         unsigned char *const buffer = _buffer._data;
         cimg::fread(buffer,pdim,nfile);
         cimg_foroff(*this,off) _data[off] = (T)(buffer[off]*scalefactor);
       } break;
       case 4 : {
-        CImg<shortT> _buffer((unsigned int)pdim);
+        CImg<shortT> _buffer(dimx,dimy,dimz,dimv);
         short *const buffer = _buffer._data;
         cimg::fread(buffer,pdim,nfile);
         if (endian) cimg::invert_endianness(buffer,pdim);
         cimg_foroff(*this,off) _data[off] = (T)(buffer[off]*scalefactor);
       } break;
       case 8 : {
-        CImg<intT> _buffer((unsigned int)pdim);
+        CImg<intT> _buffer(dimx,dimy,dimz,dimv);
         int *const buffer = _buffer._data;
         cimg::fread(buffer,pdim,nfile);
         if (endian) cimg::invert_endianness(buffer,pdim);
         cimg_foroff(*this,off) _data[off] = (T)(buffer[off]*scalefactor);
       } break;
       case 16 : {
-        CImg<floatT> _buffer((unsigned int)pdim);
+        CImg<floatT> _buffer(dimx,dimy,dimz,dimv);
         float *const buffer = _buffer._data;
         cimg::fread(buffer,pdim,nfile);
         if (endian) cimg::invert_endianness(buffer,pdim);
         cimg_foroff(*this,off) _data[off] = (T)(buffer[off]*scalefactor);
       } break;
       case 64 : {
-        CImg<doubleT> _buffer((unsigned int)pdim);
+        CImg<doubleT> _buffer(dimx,dimy,dimz,dimv);
         double *const buffer = _buffer._data;
         cimg::fread(buffer,pdim,nfile);
         if (endian) cimg::invert_endianness(buffer,pdim);
@@ -68037,7 +68037,7 @@ namespace cimg_library {
                                     "load_parrec(): Specified filename is (null).",
                                     cimglist_instance);
 
-      CImg<charT> body((unsigned int)std::strlen(filename) + 1), filenamepar(1024), filenamerec(1024);
+      CImg<charT> body((unsigned int)std::strlen(filename) + 1), filenamepar(1024,1,1,1,0), filenamerec(1024,1,1,1,0);
       *body = *filenamepar = *filenamerec = 0;
       const char *const ext = cimg::split_filename(filename,body);
       if (!std::strcmp(ext,"par")) {
@@ -71339,7 +71339,8 @@ namespace cimg_library {
       CImg<char> ext = CImg<char>::string(_ext);
       *filename_local = 0;
       if (ext._width>16 || !cimg::strncasecmp(ext,"cgi",3)) *ext = 0;
-      else cimg::strwindows_reserved(ext);
+      else for (char *s = ext; *s; ++s)
+        if (!((*s>='0' && *s<='9') || (*s>='a' && *s<='z') || (*s>='A' && *s<='Z') || (s==ext._data && *s=='.'))) *s = '_';
       do {
         cimg_snprintf(filename_local,256,"%s%c%s%s",
                       cimg::temporary_path(),cimg_directory_separator,cimg::filenamerand(),ext._data);

@@ -71340,7 +71340,8 @@ namespace cimg_library {
       *filename_local = 0;
       if (ext._width>16 || !cimg::strncasecmp(ext,"cgi",3)) *ext = 0;
       else for (char *s = ext; *s; ++s)
-        if (!((*s>='0' && *s<='9') || (*s>='a' && *s<='z') || (*s>='A' && *s<='Z') || (s==ext._data && *s=='.'))) *s = '_';
+        if (!((*s>='0' && *s<='9') || (*s>='a' && *s<='z') ||
+              (*s>='A' && *s<='Z') || (s==ext._data && *s=='.'))) *s = '_';
       do {
         cimg_snprintf(filename_local,256,"%s%c%s%s",
                       cimg::temporary_path(),cimg_directory_separator,cimg::filenamerand(),ext._data);
